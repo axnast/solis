@@ -1,0 +1,16 @@
+[package]
+name = "solis-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Audio engine for Solis: PCM buffers, WAV/FLAC/MP3/OGG decode via Symphonia, FFT spectrum, effects (EQ, compressor, gate, reverb, noise reduction), multitrack mixdown"
+
+[dependencies]
+solis-core.workspace = true
+serde.workspace = true
+log.workspace = true
+hound = "3.5"
+symphonia = { version = "0.6", default-features = false, features = ["wav", "pcm", "flac", "mp3", "vorbis", "ogg", "isomp4", "aac"] }
+rustfft = "6.4"
+rubato = "5.2"
+cpal = "0.18"

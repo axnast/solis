@@ -1,0 +1,10 @@
+[package]
+name = "solis-geom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "2D geometry for Solis vector, image and layout engines: transforms, Bézier paths, boolean ops, hit testing"
+
+[dependencies]
+serde.workspace = true
+i_overlay = "9.5"

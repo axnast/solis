@@ -1,0 +1,16 @@
+[package]
+name = "solis-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared foundation for the Solis creative ecosystem: errors, undo, jobs, settings, autosave, resource budgets"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+directories.workspace = true
+blake3.workspace = true
+chrono.workspace = true
+log.workspace = true
+crossbeam-channel.workspace = true

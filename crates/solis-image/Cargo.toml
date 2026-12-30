@@ -1,0 +1,24 @@
+[package]
+name = "solis-image"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Tile-based image engine for Solis: bounded-memory raster surface, layers, blending, filters, selections, brushes, adjustments, RAW and HDR import"
+
+[dependencies]
+solis-core.workspace = true
+solis-color.workspace = true
+solis-geom.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rayon.workspace = true
+half.workspace = true
+wide.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "gif", "bmp", "webp", "ico", "pnm", "tga", "qoi"] }
+png = "0.18"
+tiff = "0.11"
+exr = "1.74"
+kamadak-exif = "0.6"
+rawloader = "0.37"
+flate2.workspace = true
+psd = "0.3"

@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "apps/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["Solis Contributors"]
+repository = "https://github.com/axnast/solis-creative"
+homepage = "https://github.com/axnast/solis-creative"
+
+[workspace.dependencies]
+solis-core = { path = "crates/solis-core" }
+solis-color = { path = "crates/solis-color" }
+solis-geom = { path = "crates/solis-geom" }
+solis-image = { path = "crates/solis-image" }
+solis-text = { path = "crates/solis-text" }
+solis-ui = { path = "crates/solis-ui" }
+solis-media = { path = "crates/solis-media" }
+solis-audio = { path = "crates/solis-audio" }
+solis-pdf = { path = "crates/solis-pdf" }
+solis-plugin = { path = "crates/solis-plugin" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+rayon = "1.12"
+crossbeam-channel = "0.5"
+blake3 = "1.8"
+memmap2 = "0.9"
+directories = "6"
+chrono = "0.4"
+log = "0.4"
+rfd = "0.18"
+flate2 = "1.2"
+half = "2.7"
+wide = "1.8"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+strip = true

@@ -1,0 +1,29 @@
+//! Solis Canvas — layered raster image editor (Photoshop-class alternative).
+//!
+//! Features: layers/groups/masks/clipping, adjustment layers, 19 blend modes,
+//! selections, brushes, gradients, fills, shapes, text layers, filters, plugin
+//! filters, RAW/HDR import, PSD import/export, undo/redo, autosave/recovery.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod doc;
+mod ui;
+
+use solis_core::settings::config_dir;
+
+fn main() -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("Solis Canvas")
+            .with_inner_size([1440.0, 900.0])
+            .with_min_inner_size([960.0, 600.0])
+            .with_app_id("org.solis.canvas"),
+        ..Default::default()
+    };
+    let _ = config_dir("Solis Canvas");
+    eframe::run_native(
+        "Solis Canvas",
+        options,
+        Box::new(|cc| Ok(Box::new(ui::CanvasApp::new(cc)))),
+    )
+}

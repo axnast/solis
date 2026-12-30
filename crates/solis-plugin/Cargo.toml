@@ -1,0 +1,18 @@
+[package]
+name = "solis-plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sandboxed WebAssembly plugin runtime and SDK for Solis: manifest format, capability permissions, fuel/memory-limited wasmi host, image filter ABI"
+
+[dependencies]
+solis-core.workspace = true
+solis-image.workspace = true
+solis-color.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+wasmi = "2.0"
+
+[dev-dependencies]
+wat = "1.264"

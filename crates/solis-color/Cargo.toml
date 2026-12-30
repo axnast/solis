@@ -1,0 +1,10 @@
+[package]
+name = "solis-color"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Color science for Solis: sRGB linearization, CIE XYZ/Lab, ICC-lite transforms, CMYK conversion"
+
+[dependencies]
+serde.workspace = true
+solis-core.workspace = true

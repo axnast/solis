@@ -1,0 +1,15 @@
+[package]
+name = "solis-pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PDF engine for Solis: page rasterization via hayro, document reading/writing/editing via lopdf, text extraction, merge/split/rotate, image and vector content generation"
+
+[dependencies]
+solis-core.workspace = true
+solis-image.workspace = true
+solis-color.workspace = true
+serde.workspace = true
+log.workspace = true
+lopdf = "0.48"
+hayro = "0.10"

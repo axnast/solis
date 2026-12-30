@@ -1,0 +1,17 @@
+[package]
+name = "solis-media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Video engine for Solis: FFmpeg-interoperable decode/encode, non-destructive timeline, compositor, transitions, keyframes, proxies, LUT grading, subtitles"
+
+[dependencies]
+solis-core.workspace = true
+solis-color.workspace = true
+solis-geom.workspace = true
+solis-image.workspace = true
+solis-text.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+blake3.workspace = true
