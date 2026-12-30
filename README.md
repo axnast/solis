@@ -1,0 +1,344 @@
+<div align="center">
+
+# ✦ SOLIS
+
+### The offline creative suite, forged in pure Rust.
+
+**One design language. One engine. Zero accounts. Zero telemetry. Zero network.**
+
+[![Rust](https://img.shields.io/badge/Rust-1.85%2B-000000?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![License](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
+[![Offline](https://img.shields.io/badge/Network-None-ef4444?style=for-the-badge)](#-offline-by-construction)
+[![Status](https://img.shields.io/badge/Status-Alpha-f59e0b?style=for-the-badge)](#-honest-status)
+
+[Architecture](#-architecture) · [Crates](#-the-ten-engines) · [Apps](#-applications) · [Build](#-build-from-source) · [Status](#-honest-status) · [Roadmap](#-roadmap)
+
+</div>
+
+---
+
+> **Solis** is a modular creative ecosystem — a family of professional applications that share one
+> color engine, one geometry kernel, one typography stack, one compositor, one audio engine, one PDF
+> engine, one UI shell and one sandboxed plugin runtime. Everything is written in Rust, runs entirely
+> on your machine, and is designed from the ground up for **bounded memory, predictable CPU use and
+> small installs**.
+
+This repository is under active construction. Read [Honest Status](#-honest-status) before you rely
+on anything here — we would rather tell you exactly what works than pretend.
+
+---
+
+## ✦ Why Solis
+
+| | |
+|---|---|
+| **🛡 Offline by construction** | No login, no license server, no telemetry, no crash uploads, no update pings. The binaries contain no HTTP client. Your files never leave the machine. |
+| **🧩 One engine, many apps** | A brush stroke in Canvas, a shape in Vector and a title in Motion all travel through the same `solis-geom`, `solis-color` and `solis-image` kernels. Behavior is consistent by design, not by convention. |
+| **🪶 Light by design** | No Electron. No Chromium. No web runtime. The UI is immediate-mode `egui` on a plain OpenGL surface. Dependencies are pure Rust wherever a pure-Rust crate exists. |
+| **📐 Bounded resources** | Image operations run in stripes and tiles with cancellation tokens. Plugins run under an instruction-fuel budget and a memory cap. Undo history is byte-budgeted. Autosave is a journal, not a copy of your disk. |
+| **🔌 Sandboxed plugins** | WebAssembly plugins run inside the pure-Rust `wasmi` interpreter with **no WASI imports** — no filesystem, no network, no clock — unless the host explicitly grants a capability. |
+| **🧾 Open formats first** | PNG, JPEG, TIFF, WebP, GIF, BMP, TGA, QOI, EXR, HDR, PNM, ICO; WAV, FLAC, MP3, OGG, AAC; PSD import/export; PDF read/write/rasterize; SRT subtitles; `.cube` 3D LUTs. Native projects are plain JSON. |
+
+---
+
+## ✦ Architecture
+
+```
+                         ┌──────────────────────────────────────────────┐
+                         │              SOLIS APPLICATIONS              │
+                         │  Canvas · Darkroom · Vector · Press · …      │
+                         └───────────────────────┬──────────────────────┘
+                                                 │
+              ┌──────────────────────────────────┼──────────────────────────────────┐
+              │                                  │                                  │
+      ┌───────▼────────┐                ┌────────▼────────┐                ┌────────▼────────┐
+      │   solis-ui     │                │  solis-plugin   │                │   solis-core    │
+      │ shell · theme  │                │ wasmi sandbox   │                │ undo · autosave │
+      │ canvas · curves│                │ manifests · ABI │                │ jobs · settings │
+      └───────┬────────┘                └────────┬────────┘                └────────┬────────┘
+              │                                  │                                  │
+   ┌──────────┼──────────┬───────────┬───────────┼───────────┬───────────┐          │
+   │          │          │           │           │           │           │          │
+┌──▼───┐ ┌───▼───┐ ┌────▼────┐ ┌────▼────┐ ┌────▼────┐ ┌────▼────┐ ┌────▼────┐     │
+│image │ │ color │ │  geom   │ │  text   │ │  media  │ │  audio  │ │   pdf   │◄────┘
+│raster│ │ sRGB  │ │ paths   │ │ shaping │ │timeline │ │  PCM    │ │ lopdf   │
+│filters│ │ LUTs │ │ strokes │ │ ab_glyph│ │compositor│ │ effects │ │ hayro   │
+└──────┘ └───────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘
+```
+
+**10 library crates · 15 engine modules in the image kernel alone · one shared UI shell.**
+
+---
+
+## ✦ The Ten Engines
+
+| Crate | What it does | Lines | Tests |
+|---|---|---:|---:|
+| **`solis-core`** | Foundation: typed errors, byte-budgeted undo history, cancellation/progress tokens, settings, recovery journals, shortcut maps, timecode units, recent files. | 777 | 11 ✅ |
+| **`solis-color`** | sRGB transfer functions, CIE XYZ/Lab, CMYK separation, 19 blend modes, 3D LUT interpolation. Dependency-free. | 748 | 12 ✅ |
+| **`solis-geom`** | Affine transforms, Bézier math, path model, flattening, strokes with joins/caps/dashing, boolean operations, polygon winding. | 911 | 13 ✅ |
+| **`solis-image`** | The raster kernel: surfaces, tiling, selections, brushes, 15 filters, 17-field adjustments, paint/gradient rasterizer, RAW development, EXR/HDR, EXIF, **PSD import/export**. | 3,259 | 42 ✅ |
+| **`solis-text`** | System font discovery (`fontdb`), OpenType shaping (`rustybuzz`), line breaking, alignment, glyph rasterization (`ab_glyph`), text-to-path. | 758 | 7 ✅ |
+| **`solis-ui`** | Shared shell: menus, status bar, shortcuts, offline help, theme switching, zoomable canvas with overlays, histogram, curve editor, color picker, timeline strip, project host. | 1,921 | 17 ✅ |
+| **`solis-media`** | Non-destructive timeline (tracks, clips, transitions, keyframes, markers), compositor, PNG-sequence render, optional FFmpeg bridge, proxies, SRT subtitles. | 1,571 | 22 ✅ |
+| **`solis-audio`** | f32 de-interleaved buffers, Symphonia decode, WAV encode, effects, multitrack mixer, resampling/pitch/time-stretch, spectrum analysis, playback. | 1,398 | 16 ✅ |
+| **`solis-pdf`** | PDF reading/editing via `lopdf` (merge, extract, rotate, delete, optimize, metadata), rasterization via `hayro`, text extraction/search, content builder. | 744 | 6 ✅ |
+| **`solis-plugin`** | Sandboxed WebAssembly plugins: manifest + capabilities, `wasmi` host, fuel budget, memory cap, filter/automation ABI v1, install registry. | 650 | 6 ✅ |
+
+**Total library code: ~12,700 lines · 152 unit tests passing, 0 failing.**
+
+---
+
+## ✦ Applications
+
+Solis apps are built on the shared shell (`solis-ui`) and the engines above. Each app is a real
+program with its own document model, undo/redo, autosave and offline user guide.
+
+| Application | Role | Status |
+|---|---|---|
+| **Solis Canvas** | Layered raster image editor (Photoshop-class) | 🚧 **In progress** — document model, compositing, tools and operations written (1,972 lines); the egui interface (`ui.rs`) is not yet written, so the binary does not build yet. |
+| **Solis Motion** | Non-linear video editor (Premiere-class) | 🚧 In progress in a parallel workstream; not yet committed to this repo. |
+| **Solis Darkroom** | RAW photo development (Lightroom-class) | ⏳ Planned |
+| **Solis Vector** | Vector illustration (Illustrator-class) | ⏳ Planned |
+| **Solis Press** | Page layout (InDesign-class) | ⏳ Planned |
+| **Solis Bridge** | Asset browser (Bridge-class) | ⏳ Planned |
+| **Solis Wave** | Audio workstation (Audition-class) | ⏳ Planned |
+| **Solis Encode** | Media encoder (Media Encoder-class) | ⏳ Planned |
+| **Solis Motion Graphics** | Compositing & motion graphics (After Effects-class) | ⏳ Planned |
+| **Solis PDF** | PDF editor (Acrobat-class) | ⏳ Planned |
+| **Solis XD** | Interface design (XD-class) | ⏳ Planned |
+| **Solis Puppet** | Character animation (Character Animator-class) | ⏳ Planned |
+| **Solis Site** | Web design (Dreamweaver-class) | ⏳ Planned |
+| **Solis Animate** | 2D animation (Animate-class) | ⏳ Planned |
+
+> The engine crates are not placeholders: they are complete, tested implementations of the hard
+> parts (imaging, color, typography, timeline compositing, audio, PDF, plugin sandbox). The
+> applications are the layer being built on top of them, one at a time, each with real features.
+
+---
+
+## ✦ What Works Today
+
+Everything below is implemented **and covered by passing tests** in the ten library crates:
+
+### 🖼 Image kernel (`solis-image`)
+- **Formats**: PNG, JPEG, TIFF, WebP, GIF, BMP, TGA, QOI, PNM, ICO, OpenEXR, Radiance HDR, plus a
+  zlib-compressed native `.simg` container.
+- **Camera RAW**: DNG, CR2, NEF, ARW, RAF, ORF, RW2, PEF, SRW via `rawloader`, with bilinear
+  demosaic, as-shot white balance, black/white levels and a filmic shoulder.
+- **Adjustments** (17 parameters): exposure, contrast, saturation, brightness, temperature, tint,
+  highlights, shadows, vibrance, clarity, hue, dehaze, sharpen, blur, vignette, grain, pixelate.
+- **Filters** (15): Gaussian blur, box blur, sharpen, unsharp mask, emboss, Sobel edges, noise,
+  pixelate, posterize, threshold, median, invert, grayscale, sepia, vignette.
+- **Painting**: procedural brushes (round, square, diamond, calligraphy, airbrush, splatter),
+  hardness/flow/spacing/scatter/jitter, eraser, clone, healing; anti-aliased path fill & stroke;
+  linear and radial gradients; selection-clipped painting.
+- **Selections**: rectangle, ellipse, polygon, magic wand, grow, feather, invert, union, subtract,
+  intersect.
+- **Compositing**: 19 blend modes, layer masks, clipping, adjustment layers, groups.
+- **PSD**: layered import (names, offsets, opacity, visibility, blend modes) and layered export.
+- **EXIF**: orientation, camera, lens, exposure, GPS, full tag dump.
+
+### 🎨 Color (`solis-color`)
+- Exact sRGB transfer functions, linear RGB, CIE XYZ, Lab, HSV, HSL.
+- 19 separable blend modes with correct Porter-Duff compositing.
+- `.cube` 3D LUT loading and trilinear interpolation.
+- CMYK separation model.
+
+### 📐 Geometry (`solis-geom`)
+- Paths with line/cubic verbs, sub-paths, fill rules (non-zero, even-odd).
+- Flattening, bounds, area, containment, winding number.
+- Stroke outlines with joins, caps, miter limit and dashing.
+- Affine transforms (scale, rotate, skew, compose, invert).
+
+### ✍ Typography (`solis-text`)
+- Local system font discovery — no bundled proprietary fonts, no downloads.
+- OpenType shaping with ligatures and kerning; multi-line wrapping, alignment, tracking,
+  underline/strikethrough, baseline shift.
+- Glyph rasterization into coverage masks; text-to-path outline extraction.
+
+### 🎬 Media (`solis-media`)
+- Timeline model: video/audio/title/adjustment tracks, clips, transitions (dissolve, wipes, slides,
+  dip-to-black), keyframes, markers, nested sequences, snapping, split, ripple delete.
+- Compositor: transform, opacity, fit/letterbox, LUT application, procedural generators (color
+  bars, countdown, gradient, checkerboard).
+- Export: PNG sequence in pure Rust; MP4/MOV via **optional** FFmpeg detected at runtime.
+- Proxies and SRT subtitles.
+
+### 🔊 Audio (`solis-audio`)
+- WAV/FLAC/MP3/OGG/AAC decoding via Symphonia; WAV encoding via `hound`.
+- Effects, multitrack mixer, resampling, pitch shift, time stretch, FFT magnitude spectrum,
+  waveform peaks, playback and recording through `cpal`.
+
+### 📄 PDF (`solis-pdf`)
+- Load, merge, extract pages, delete pages, rotate, optimize, set metadata.
+- Rasterize pages to surfaces (`hayro`).
+- Extract and search text.
+- Build new PDFs from text, images and vector content.
+
+### 🔌 Plugins (`solis-plugin`)
+- `plugin.json` manifest with parameters and capability flags.
+- WebAssembly filter & automation ABI v1 (`solis_alloc`, `solis_filter`, `solis_free`).
+- Fuel budget (default 2 billion instructions), 64 MiB memory cap, no WASI imports.
+- Registry with install/enable/disable and per-app roots.
+
+---
+
+## ✦ Offline by Construction
+
+Solis makes a hard promise: **nothing you do in a Solis app is ever sent anywhere.**
+
+- No HTTP client in any crate. No analytics. No crash reporter. No license check.
+- Fonts come from your operating system, never from a CDN.
+- Help is embedded in each binary and opened from **Help → User Guide** (F2).
+- FFmpeg, when used for video, is a **local binary** you already have; if it is absent, the
+  application says so in plain language and still-image / audio workflows keep working.
+- Project files are human-readable JSON. Recovery journals live under your local app-data folder
+  and are deleted on a clean save.
+
+---
+
+## ✦ Build from Source
+
+**Prerequisites:** Rust 1.85 or newer (`rustup` toolchain stable), a C linker, and on Linux the
+usual X11/Wayland + OpenGL development packages for `eframe`.
+
+```bash
+git clone https://github.com/axnast/solis.git
+cd solis
+
+# Build and test the engine crates (this is what currently passes):
+cargo test -p solis-core -p solis-color -p solis-geom -p solis-image \
+           -p solis-text -p solis-audio -p solis-media -p solis-pdf \
+           -p solis-plugin -p solis-ui
+
+# Release build of the engine crates:
+cargo build --release -p solis-image -p solis-media -p solis-pdf -p solis-plugin
+```
+
+> ⚠️ `cargo build --workspace` will currently fail because `apps/solis-canvas` has no UI module yet
+> (see [Honest Status](#-honest-status)). Build the crates individually, or wait for the app UI.
+
+### Optional: video encoding
+
+Solis detects FFmpeg automatically:
+
+```powershell
+# Windows (PowerShell)
+$env:SOLIS_FFMPEG_DIR = "C:\ffmpeg\bin"
+```
+
+```bash
+# macOS / Linux
+export SOLIS_FFMPEG_DIR=/usr/local/bin
+```
+
+If FFmpeg is not found, everything except video decode/encode keeps working.
+
+---
+
+## ✦ Repository Layout
+
+```
+solis/
+├── Cargo.toml                  # workspace: 10 crates + apps
+├── crates/
+│   ├── solis-core/             # foundation: undo, autosave, jobs, settings, shortcuts
+│   ├── solis-color/            # color spaces, blend modes, LUTs, CMYK
+│   ├── solis-geom/             # 2D geometry, paths, strokes, booleans
+│   ├── solis-image/            # raster kernel, filters, RAW, PSD, paint
+│   ├── solis-text/             # font discovery, shaping, layout, rasterization
+│   ├── solis-ui/               # shared egui shell, theme, canvas, editors
+│   ├── solis-media/            # timeline, compositor, export, FFmpeg bridge
+│   ├── solis-audio/            # PCM buffers, effects, mixer, analysis, playback
+│   ├── solis-pdf/              # PDF edit/render/build/text
+│   └── solis-plugin/           # wasmi sandbox, manifest, registry
+├── apps/
+│   └── solis-canvas/           # layered image editor (in progress)
+└── tools/
+    └── cargosearch.ps1         # helper: look up crate versions
+```
+
+---
+
+## ✦ Honest Status
+
+We publish what is real and label what is not. As of this commit:
+
+| Area | State |
+|---|---|
+| 10 engine crates | ✅ Implemented, **152 unit tests passing**, 0 failing (measured on Windows, Rust 1.99.0) |
+| `apps/solis-canvas` | 🚧 Document model, compositing, tools, operations written. **UI not yet written; binary does not build.** |
+| `apps/solis-motion` | 🚧 In progress on a parallel branch of work; not in this repository yet. |
+| Other 12 applications | ⏳ Not started. |
+| Adobe parity claims | ❌ **None are made.** No benchmark or feature-parity percentage is asserted. |
+| Benchmarks | ⏳ Not yet published. |
+| CI / release workflows | ⏳ Not yet added. |
+| License file | ⏳ To be added (workspace declares MIT). |
+
+**Known limitations of the engines** (kept deliberately honest):
+- RAW demosaic is bilinear — not a match for Adobe Camera Raw's advanced demosaicers.
+- PSD export is 8-bit RGB(A), uncompressed, without layer effects or smart objects.
+- No PSD text layers, no OCR, no SVG import/export yet.
+- Video features require an external FFmpeg binary; there is no built-in H.264 decoder.
+- Color management covers sRGB/XYZ/Lab/CMYK separation; ICC profile *application* is not yet
+  implemented, so wide-gamut workflows are not color-accurate.
+- The egui shell uses left/right/top/bottom panels rather than a dockable multi-window system.
+
+---
+
+## ✦ Roadmap
+
+Ranked by value to a working creative workflow:
+
+1. **Finish Solis Canvas UI** — menus, tool options, layers panel, brush engine wiring, filters,
+   adjustment layers, text, export, offline help. *(Highest priority — completes the first app.)*
+2. **Land Solis Motion** — timeline UI, monitor, export dialog, project persistence.
+3. **Solis Darkroom** — RAW browser, develop module (tone, HSL, detail), batch export, presets.
+4. **Solis Vector** — Bézier editing, boolean ops, strokes/gradients, SVG import/export.
+5. **Solis Wave** — waveform editing, multitrack mixer UI, spectral view, effects rack.
+6. **Solis PDF** — page thumbnails, merge/split/rotate, text search, annotation.
+7. **Solis Press** — master pages, text frames, linked images, PDF export.
+8. **Solis Bridge** — folder browsing, metadata filtering, thumbnails, batch rename.
+9. **Solis Encode** — watch folders, export presets, queue, progress.
+10. **Motion graphics, XD, Puppet, Site, Animate** — built on the same engines.
+11. **Benchmarks, CI, release packaging, docs site.**
+12. **ICC profile support and wider format coverage.**
+
+---
+
+## ✦ Plugin SDK in 30 Seconds
+
+A Solis plugin is a small WebAssembly module plus a `plugin.json`:
+
+```json
+{
+  "id": "org.example.invert",
+  "name": "Invert",
+  "version": "1.0.0",
+  "wasm": "invert.wasm",
+  "capabilities": ["image_filter"],
+  "params": [{ "name": "amount", "label": "Amount", "min": 0, "max": 1, "default": 1 }]
+}
+```
+
+The module exports `solis_alloc`, `solis_filter`, and optionally `solis_free`. The host copies the
+RGBA buffer into the plugin's memory, calls the filter under a fuel budget, and copies the result
+back. The plugin never touches the filesystem, the network, or host memory.
+
+---
+
+## ✦ License
+
+Solis is released under the **MIT License**. See `LICENSE` (to be added) and the license headers in
+each crate.
+
+---
+
+<div align="center">
+
+**Solis** — *made for people who want their tools to get out of the way.*
+
+*If it is not tested, it is not claimed.*
+
+</div>

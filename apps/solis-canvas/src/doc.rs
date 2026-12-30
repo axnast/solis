@@ -21,6 +21,12 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct PixBuf(pub Arc<Surface>);
 
+impl std::fmt::Debug for PixBuf {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "PixBuf({}x{})", self.0.width, self.0.height)
+    }
+}
+
 impl PixBuf {
     pub fn new(s: Surface) -> Self {
         Self(Arc::new(s))
@@ -49,6 +55,12 @@ impl From<Surface> for PixBuf {
 /// 8-bit coverage mask with compressed storage.
 #[derive(Clone)]
 pub struct MaskBuf(pub Arc<Vec<u8>>, pub u32, pub u32);
+
+impl std::fmt::Debug for MaskBuf {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "MaskBuf({}x{})", self.1, self.2)
+    }
+}
 
 impl MaskBuf {
     pub fn make_mut(&mut self) -> &mut Vec<u8> {
@@ -603,8 +615,6 @@ fn composite_with_mask(
     let ox = (layer.offset[0] as f32 * scale).round() as i32;
     let oy = (layer.offset[1] as f32 * scale).round() as i32;
     let mask = layer.mask.as_ref();
-    // Clipping mask: restrict source alpha to the composite already drawn below.
-    let clip_alpha: Option<&Surface> = if layer.clip_to_below { Some(dst) } else { None };
     for sy in 0..src.height as i32 {
         let dy = oy + sy;
         if dy < 0 || dy >= dst.height as i32 {
@@ -627,9 +637,9 @@ fn composite_with_mask(
                     alpha *= m.0[my as usize * m.1 as usize + mx as usize] as f32 / 255.0;
                 }
             }
-            if let Some(clip) = clip_alpha {
-                let b = clip.get(dx as u32, dy as u32);
-                alpha *= b.a as f32 / 255.0;
+            // Clipping mask: restrict source alpha to the composite already drawn below.
+            if layer.clip_to_below {
+                alpha *= dst.get(dx as u32, dy as u32).a as f32 / 255.0;
             }
             if alpha <= 0.002 {
                 continue;
