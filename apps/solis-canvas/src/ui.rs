@@ -77,13 +77,21 @@ pub struct CanvasApp {
 
 impl CanvasApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        Self::with_context(&cc.egui_ctx)
+    }
+
+    /// Build the application against a bare context.
+    ///
+    /// `new` only ever used `cc.egui_ctx`, so taking the context directly lets the
+    /// same code path be constructed in a headless test without a window or GPU.
+    pub fn with_context(ctx: &egui::Context) -> Self {
         let mut host: ProjectHost<Document> = ProjectHost::new(state::APP_NAME, DOC_EXT);
         let prefs = Prefs::from_settings(&host.settings);
         host.autosave_interval_ms = prefs.autosave_minutes as u64 * 60_000;
         let mut shell = AppShell::new(state::APP_NAME, state::APP_VERSION).with_brand("canvas");
         shell.set_help(state::help_entries());
         install_menus(&mut shell);
-        Theme::Dark.apply(&cc.egui_ctx);
+        Theme::Dark.apply(ctx);
 
         let mut picker = ColorPicker::default();
         picker.color = Rgba8::BLACK;
@@ -688,15 +696,30 @@ impl CanvasApp {
             }
             if let LayerKind::Raster(p) = &l.kind {
                 let s = p.surface();
+                // Walk the raw RGBA buffer instead of calling `Surface::get` per
+                // pixel: `get` bounds-checks and rebuilds an `Rgba8` for every
+                // pixel, which made this scan hundreds of milliseconds on a
+                // full-size document.
+                let stride = s.width as usize * 4;
                 for y in 0..s.height {
+                    let row = y as usize * stride;
                     for x in 0..s.width {
-                        if s.get(x, y).a > 0 {
-                            let gx = x as i32 + l.offset[0];
-                            let gy = y as i32 + l.offset[1];
-                            min_x = min_x.min(gx);
-                            min_y = min_y.min(gy);
-                            max_x = max_x.max(gx + 1);
-                            max_y = max_y.max(gy + 1);
+                        if s.data[row + x as usize * 4 + 3] == 0 {
+                            continue;
+                        }
+                        let gx = x as i32 + l.offset[0];
+                        let gy = y as i32 + l.offset[1];
+                        if gx < min_x {
+                            min_x = gx;
+                        }
+                        if gy < min_y {
+                            min_y = gy;
+                        }
+                        if gx + 1 > max_x {
+                            max_x = gx + 1;
+                        }
+                        if gy + 1 > max_y {
+                            max_y = gy + 1;
                         }
                     }
                 }
@@ -1373,7 +1396,7 @@ impl CanvasApp {
 }
 
 /// Install the app-specific menu bar entries.
-fn install_menus(shell: &mut AppShell) {
+pub(crate) fn install_menus(shell: &mut AppShell) {
     let custom =
         |label: &'static str, key: &str| MenuItem::new(label, ShellAction::Custom(key.to_string()));
 
@@ -1481,6 +1504,18 @@ pub fn default_export_name(host: &ProjectHost<Document>) -> String {
 
 impl eframe::App for CanvasApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.frame_ui(ui);
+    }
+}
+
+impl CanvasApp {
+    /// One full frame of the application.
+    ///
+    /// This is the body of `eframe::App::ui` without the `Frame`, so a headless
+    /// test can drive the real panels, menus and canvas through
+    /// `egui::Context::run_ui`. `eframe`'s `Frame` is not constructible outside
+    /// `eframe`, which is the only reason this is a separate method.
+    pub fn frame_ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.begin_frame(&ctx);
 

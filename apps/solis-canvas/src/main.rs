@@ -9,8 +9,12 @@
 mod canvas_ui;
 mod dialogs;
 mod doc;
+#[cfg(test)]
+mod menu_smoke;
 mod ops;
 mod panels;
+#[cfg(test)]
+mod smoke;
 mod state;
 mod tools;
 mod ui;

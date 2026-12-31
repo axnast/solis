@@ -96,9 +96,9 @@ program with its own document model, undo/redo, autosave and offline user guide.
 
 | Application | Role | Status |
 |---|---|---|
-| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **28 tests passing**; release binary builds. |
-| **Solis Darkroom** | RAW photo development (Lightroom-class) | ✅ **Working** — persistent catalog, non-destructive develop stack (basic/curve/split-tone/HSL/detail/crop), presets, batch export, bounded proof cache, before/after view. **105 tests passing**. |
-| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **76 tests passing**; release binary builds. |
+| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **42 tests passing** (including end-to-end headless UI tests); release binary builds. |
+| **Solis Darkroom** | RAW photo development (Lightroom-class) | ✅ **Working** — persistent catalog, non-destructive develop stack (basic/curve/split-tone/HSL/detail/crop), presets, batch export, bounded proof cache, before/after view. **114 tests passing** (including end-to-end headless UI tests). |
+| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **82 tests passing** (including end-to-end headless UI tests); release binary builds. |
 | **Solis Motion** | Non-linear video editor (Premiere-class) | ⏳ **Not started** — the `solis-media` timeline, compositor and FFmpeg bridge exist as tested library code, but no Motion application exists yet. |
 | **Solis Press** | Page layout (InDesign-class) | ⏳ Planned |
 | **Solis Bridge** | Asset browser (Bridge-class) | ⏳ Planned |
@@ -222,7 +222,7 @@ cargo test --workspace
 cargo build --release -p solis-canvas -p solis-darkroom -p solis-vector
 ```
 
-`cargo test --workspace` currently reports **369 tests passing, 0 failing** across 23 test binaries.
+`cargo test --workspace` currently reports **400 tests passing, 0 failing** across 23 test binaries.
 
 Binaries land in `target/release/`:
 
@@ -286,16 +286,33 @@ We publish what is real and label what is not. As of this commit:
 
 | Area | State |
 |---|---|
-| 10 engine crates | ✅ Implemented, **159 unit tests passing**, 0 failing |
-| `apps/solis-canvas` | ✅ Working: full egui editor. **28 tests passing**; release binary 12.81 MB. |
-| `apps/solis-darkroom` | ✅ Working: catalog + RAW developer. **106 tests passing**; release binary 10.64 MB. |
-| `apps/solis-vector` | ✅ Working: full vector editor. **76 tests passing**; release binary 10.83 MB. |
-| **Whole workspace** | ✅ **369 tests passing, 0 failing** across 23 test binaries |
+| 10 engine crates | ✅ Implemented, **162 unit tests passing**, 0 failing |
+| `apps/solis-canvas` | ⚠️ **Alpha** — layered editor with 21 tools, 19 blend modes, masks, adjustment layers, filters, PSD import/export. **42 tests passing**, including end-to-end headless UI tests. |
+| `apps/solis-darkroom` | ⚠️ **Alpha** — catalog + non-destructive RAW developer, presets, batch export. **114 tests passing**, including end-to-end headless UI tests. |
+| `apps/solis-vector` | ⚠️ **Alpha** — Bézier illustration, live shapes, Pathfinder, text on path, SVG/PDF/raster export. **82 tests passing**, including end-to-end headless UI tests. |
+| **Whole workspace** | ✅ **400 tests passing, 0 failing** across 23 test binaries |
 | Other 12 applications | ⏳ Not started. No `apps/` directory exists for them yet. |
 | Adobe parity claims | ❌ **None are made.** No benchmark or feature-parity percentage is asserted. |
-| Benchmarks | ⏳ Not yet published (raw measurements below). |
-| CI / release workflows | ⏳ Not yet added. |
+| Benchmarks | ⚠️ Only the idle/resource figures below are measured. No throughput or load benchmark exists yet. |
+| CI | ✅ `.github/workflows/ci.yml` builds and tests on Linux, Windows and macOS; `cargo fmt --check` is gating. Clippy is advisory and still reports ~200 lints. |
+| Release binaries / tags | ❌ None published yet. Build from source with `cargo build --release`. |
 | License | ✅ MIT, `LICENSE` at the repo root. |
+
+### What the tests do and do not prove
+
+Each app has three layers of tests:
+
+1. **Engine unit tests** — the library crates (image kernel, geometry, color, etc.).
+2. **App-level unit tests** — document models, undo, project formats.
+3. **End-to-end headless UI tests** — these construct the real `eframe::App` against a bare
+   `egui::Context` and drive `frame_ui` through `egui::Context::run_ui` with synthetic pointer
+   events. They assert that a synthetic click paints pixels (Canvas), that a drag creates a
+   Bézier object and undo removes it (Vector), and that a PNG on disk survives import →
+   develop → export (Darkroom).
+
+What they do **not** prove: that the visual layout is usable, that every dialog is reachable with a
+mouse, or that performance under load is acceptable. No human visual review or usability test has
+been done on these builds. Treat the apps as alpha software.
 
 ### Measured numbers
 
@@ -312,7 +329,7 @@ given.
 | Private (committed) bytes, idle | 119 MB | 104 MB | — |
 | Idle CPU, 4×8 s windows after a 20 s warm-up | **0.000 %** | 0.004 % | **0.000 %** |
 | Threads at idle | 15 | 11 | 16 |
-| Unit tests | 28 | 76 | 106 |
+| Unit + end-to-end tests | 42 | 82 | 114 |
 
 Idle CPU is the sum of `TotalProcessorTime` deltas divided by the window and the core count. All
 three apps repaint on demand only (a gesture, a background job, or a notice that has to expire), so

@@ -23,6 +23,8 @@ mod fileio;
 mod ops;
 mod panels;
 mod render;
+#[cfg(test)]
+mod smoke;
 mod state;
 mod text;
 mod ui;

@@ -29,6 +29,8 @@ mod library;
 mod panels;
 mod presets;
 mod preview;
+#[cfg(test)]
+mod smoke;
 mod textures;
 mod ui;
 

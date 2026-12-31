@@ -131,6 +131,14 @@ pub fn read_capture_meta(path: &Path) -> Result<CaptureMeta, String> {
         (Some(make), None) => Some(make.clone()),
         (None, None) => None,
     };
+    // EXIF is often absent (PNG, WebP, screenshots, files re-saved by other
+    // editors). Fall back to the container header so the catalog always has real
+    // dimensions to sort, filter and lay out a grid with.
+    let (width, height) = if meta.width > 0 && meta.height > 0 {
+        (meta.width, meta.height)
+    } else {
+        codec::probe_dimensions(&bytes).unwrap_or((0, 0))
+    };
     Ok(CaptureMeta {
         camera,
         lens: meta.lens.clone(),
@@ -139,8 +147,8 @@ pub fn read_capture_meta(path: &Path) -> Result<CaptureMeta, String> {
         f_number: meta.f_number.clone(),
         focal_length: meta.focal_length.clone(),
         date_time: meta.date_time.clone(),
-        width: meta.width,
-        height: meta.height,
+        width,
+        height,
         is_raw: false,
     })
 }

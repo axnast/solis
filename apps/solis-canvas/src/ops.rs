@@ -528,15 +528,17 @@ pub fn crop_document(doc: &mut Document, rect: Rect) -> bool {
     for layer in &mut doc.layers {
         if let LayerKind::Raster(p) = &mut layer.kind {
             let surf = p.make_mut();
-            let src = surf.clone();
             let crop = Rect::new(
                 (x - layer.offset[0]).max(0) as f32,
                 (y - layer.offset[1]).max(0) as f32,
                 w as f32,
                 h as f32,
             );
-            let cropped = if crop.x < src.width as f32 && crop.y < src.height as f32 {
-                src.crop(crop)
+            // `Surface::crop` borrows, so no clone of the source is needed here;
+            // the old code copied the whole layer first, which cost a full-size
+            // allocation on every crop.
+            let cropped = if crop.x < surf.width as f32 && crop.y < surf.height as f32 {
+                surf.crop(crop)
             } else {
                 Surface::new(w, h)
             };

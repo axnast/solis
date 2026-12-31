@@ -80,12 +80,17 @@ pub struct VectorApp {
 
 impl VectorApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        Self::with_context(&cc.egui_ctx)
+    }
+
+    /// Build against a bare context so a headless test can drive the real app.
+    pub fn with_context(ctx: &egui::Context) -> Self {
         let host: ProjectHost<Document> = ProjectHost::new(state::APP_NAME, DOC_EXT);
         let prefs = Prefs::from_settings(&host.settings);
         let mut shell = AppShell::new(state::APP_NAME, state::APP_VERSION).with_brand("vector");
         shell.set_help(state::help_entries());
         install_menus(&mut shell);
-        Theme::Dark.apply(&cc.egui_ctx);
+        Theme::Dark.apply(ctx);
 
         let mut canvas = CanvasView::new();
         canvas.checkerboard = true;
@@ -1211,6 +1216,14 @@ pub fn default_export_stem(host: &ProjectHost<Document>) -> String {
 
 impl eframe::App for VectorApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.frame_ui(ui);
+    }
+}
+
+impl VectorApp {
+    /// One full frame; the body of eframe::App::ui without the Frame, so a
+    /// headless test can run the real panels.
+    pub fn frame_ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.begin_frame(&ctx);
 

@@ -97,6 +97,126 @@ fn from_dynamic(img: image::DynamicImage) -> Surface {
     Surface::from_rgba(w, h, rgba.into_raw())
 }
 
+/// Read the pixel dimensions of an encoded image from its header.
+///
+/// This never decodes pixels, so it is cheap enough to run over a whole folder
+/// during an import scan. It exists because EXIF is frequently absent (PNG,
+/// WebP, screenshots, files written by other editors), and a catalog that
+/// records 0×0 for those files cannot sort, filter or lay out a grid by size.
+///
+/// Returns `None` when the header is truncated or the format is not one we can
+/// read a size from; callers should fall back to decoding or leave it unknown.
+pub fn probe_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    let fmt = detect_format(bytes)?;
+    match fmt {
+        Format::Png => {
+            // Signature (8) + length (4) + "IHDR" (4) + width (4) + height (4).
+            if bytes.len() < 24 || &bytes[12..16] != b"IHDR" {
+                return None;
+            }
+            let w = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
+            let h = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
+            (w > 0 && h > 0).then_some((w, h))
+        }
+        Format::Gif => {
+            if bytes.len() < 10 {
+                return None;
+            }
+            let w = u16::from_le_bytes([bytes[6], bytes[7]]) as u32;
+            let h = u16::from_le_bytes([bytes[8], bytes[9]]) as u32;
+            (w > 0 && h > 0).then_some((w, h))
+        }
+        Format::Bmp => {
+            if bytes.len() < 26 {
+                return None;
+            }
+            let w = i32::from_le_bytes(bytes[18..22].try_into().ok()?);
+            let h = i32::from_le_bytes(bytes[22..26].try_into().ok()?);
+            let w = w.unsigned_abs();
+            let h = h.unsigned_abs();
+            (w > 0 && h > 0).then_some((w, h))
+        }
+        Format::Jpeg => jpeg_dimensions(bytes),
+        Format::WebP => webp_dimensions(bytes),
+        // TIFF and the HDR containers keep their size in a directory that needs
+        // more than a fixed-offset peek; the catalog simply leaves those unknown
+        // rather than paying a full decode during a scan.
+        _ => None,
+    }
+}
+
+/// Walk the JPEG marker segments to the SOFn frame header.
+fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    let mut i = 2; // skip SOI
+    while i + 4 <= bytes.len() {
+        if bytes[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        // Skip fill bytes.
+        while i < bytes.len() && bytes[i] == 0xFF {
+            i += 1;
+        }
+        let marker = *bytes.get(i)?;
+        i += 1;
+        match marker {
+            // Standalone markers with no length field.
+            0xD8 | 0xD9 | 0x01 | 0xD0..=0xD7 => continue,
+            0xDA | 0xD9 => return None, // start of scan: no frame header ahead
+            _ => {}
+        }
+        let len = u16::from_be_bytes([*bytes.get(i)?, *bytes.get(i + 1)?]) as usize;
+        if len < 2 {
+            return None;
+        }
+        // SOF0..SOF15, excluding DHT (C4), JPG (C8) and DAC (CC).
+        if (0xC0..=0xCF).contains(&marker) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
+            if i + 7 > bytes.len() {
+                return None;
+            }
+            let h = u16::from_be_bytes([bytes[i + 3], bytes[i + 4]]) as u32;
+            let w = u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]) as u32;
+            return (w > 0 && h > 0).then_some((w, h));
+        }
+        i += len;
+    }
+    None
+}
+
+/// WebP: VP8 (lossy), VP8L (lossless) or VP8X (extended).
+fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.len() < 30 {
+        return None;
+    }
+    match &bytes[12..16] {
+        b"VP8 " => {
+            // Frame tag (3) + start code 9D 01 2A + 14-bit width/height.
+            if bytes.len() < 30 || bytes[23..26] != [0x9D, 0x01, 0x2A] {
+                return None;
+            }
+            let w = u16::from_le_bytes([bytes[26], bytes[27]]) as u32 & 0x3FFF;
+            let h = u16::from_le_bytes([bytes[28], bytes[29]]) as u32 & 0x3FFF;
+            (w > 0 && h > 0).then_some((w, h))
+        }
+        b"VP8L" => {
+            if bytes.len() < 25 || bytes[20] != 0x2F {
+                return None;
+            }
+            let b = &bytes[21..25];
+            let w = 1 + ((b[0] as u32 | ((b[1] as u32) << 8)) & 0x3FFF);
+            let h = 1
+                + ((((b[1] as u32) >> 6) | ((b[2] as u32) << 2) | ((b[3] as u32) << 10)) & 0x3FFF);
+            (w > 0 && h > 0).then_some((w, h))
+        }
+        b"VP8X" => {
+            let w = 1 + (bytes[24] as u32 | (bytes[25] as u32) << 8 | (bytes[26] as u32) << 16);
+            let h = 1 + (bytes[27] as u32 | (bytes[28] as u32) << 8 | (bytes[29] as u32) << 16);
+            (w > 0 && h > 0).then_some((w, h))
+        }
+        _ => None,
+    }
+}
+
 pub fn detect_format(bytes: &[u8]) -> Option<Format> {
     if bytes.len() < 12 {
         return None;
@@ -372,6 +492,32 @@ mod tests {
         let back = decode(&bytes, None).unwrap();
         assert_eq!(back.width, 16);
         assert_eq!(back.get(5, 5), s.get(5, 5));
+    }
+
+    #[test]
+    fn probe_dimensions_reads_png_header_without_decoding() {
+        let s = sample();
+        let bytes = encode(&s, Format::Png, 100).unwrap();
+        assert_eq!(probe_dimensions(&bytes), Some((16, 12)));
+    }
+
+    #[test]
+    fn probe_dimensions_reads_jpeg_and_webp() {
+        let s = sample();
+        let jpeg = encode(&s, Format::Jpeg, 90).unwrap();
+        assert_eq!(probe_dimensions(&jpeg), Some((16, 12)));
+        let webp = encode(&s, Format::WebP, 90).unwrap();
+        assert_eq!(probe_dimensions(&webp), Some((16, 12)));
+    }
+
+    #[test]
+    fn probe_dimensions_rejects_truncated_and_unknown_data() {
+        let s = sample();
+        let png = encode(&s, Format::Png, 100).unwrap();
+        // A header cut short must not produce a bogus size.
+        assert_eq!(probe_dimensions(&png[..20]), None);
+        assert_eq!(probe_dimensions(b"not an image at all"), None);
+        assert_eq!(probe_dimensions(&[]), None);
     }
 
     #[test]

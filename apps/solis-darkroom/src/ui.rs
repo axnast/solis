@@ -49,6 +49,11 @@ pub struct DarkroomApp {
 
 impl DarkroomApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        Self::with_context(&cc.egui_ctx)
+    }
+
+    /// Build against a bare context so a headless test can drive the real app.
+    pub fn with_context(ctx: &egui::Context) -> Self {
         let cfg = config_dir("Solis Darkroom");
         let _ = std::fs::create_dir_all(&cfg);
         let prefs_path = cfg.join("preferences.json");
@@ -60,7 +65,7 @@ impl DarkroomApp {
         let mut shell = AppShell::new(APP_NAME, APP_VERSION).with_brand("darkroom");
         shell.set_help(crate::help::help_entries());
         install_menus(&mut shell);
-        Theme::Dark.apply(&cc.egui_ctx);
+        Theme::Dark.apply(ctx);
 
         let mut state = DarkroomState::new(prefs);
         // Restore the last catalog, or an empty one.
@@ -97,7 +102,7 @@ impl DarkroomApp {
             import_worker: None,
             show_limitations: false,
         };
-        app.pump(&cc.egui_ctx);
+        app.pump(ctx);
         app
     }
 
@@ -735,6 +740,13 @@ impl Chrome {
 
 impl eframe::App for DarkroomApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.frame_ui(ui);
+    }
+}
+
+impl DarkroomApp {
+    /// One full frame; the body of eframe::App::ui without the Frame.
+    pub fn frame_ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.pump(&ctx);
         self.handle_drop(&ctx);
