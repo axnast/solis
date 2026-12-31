@@ -227,6 +227,45 @@ fn help_is_available_offline() {
 }
 
 #[test]
+fn catalog_survives_a_save_and_reload_from_disk() {
+    // The catalog is the user's whole library; losing ratings, keywords or the
+    // develop settings on reload would be the worst bug this app can have.
+    let (ctx, mut a, dir) = app("disk");
+    let png = write_test_png(&dir);
+    run(&mut a, &ctx, 2);
+    import_and_wait(&mut a, &ctx, png.clone());
+    let id = a.state.catalog.photos[0].id;
+    a.state.select_only(id);
+    a.state.set_rating(4);
+    a.state.set_flag(Flag::Pick);
+    a.state
+        .catalog
+        .get_mut(id)
+        .unwrap()
+        .keywords
+        .push("sunset".into());
+    a.state.catalog.get_mut(id).unwrap().develop.exposure = 0.75;
+    let path = dir.join("catalog.json");
+    a.state
+        .catalog
+        .save_to(&path)
+        .expect("the catalog could not be saved");
+    assert!(path.exists(), "save_to reported success but wrote no file");
+
+    let back = Catalog::load_from(&path).expect("the catalog could not be reloaded");
+    assert_eq!(back.len(), 1, "the reloaded catalog lost the photo");
+    let p = back.get(id).expect("the photo id changed across save/load");
+    assert_eq!(p.rating, 4, "the rating was lost");
+    assert_eq!(p.flag, Flag::Pick, "the flag was lost");
+    assert!(p.has_keyword("sunset"), "the keyword was lost");
+    assert!(
+        (p.develop.exposure - 0.75).abs() < 1e-4,
+        "the develop edit was lost"
+    );
+    assert_eq!(p.path, png, "the source path was lost");
+}
+
+#[test]
 fn catalog_roundtrips_through_json() {
     let (ctx, mut a, dir) = app("roundtrip");
     let png = write_test_png(&dir);

@@ -203,3 +203,78 @@ fn help_entries_are_present_and_non_empty() {
         );
     }
 }
+
+#[test]
+fn the_on_screen_proof_reflects_an_edit() {
+    // The canvas draws `proof()`, not the document directly. If an edit did not
+    // invalidate the proof the user would see a stale image while every
+    // document-level test still passed.
+    let (ctx, mut a) = app();
+    run(&mut a, &ctx, 2, Vec::new());
+    a.state.fit_pending = true;
+    run(&mut a, &ctx, 1, Vec::new());
+    let before = a.proof().expect("no proof was built").get(640, 400);
+
+    // Paint red through the real canvas gesture path.
+    a.state.tool = Tool::Brush;
+    a.state.brush.color = Rgba8::new(255, 0, 0, 255);
+    a.state.brush.brush.size = 40.0;
+    let view = a.canvas.viewport_rect();
+    let center = a.canvas.doc_to_screen(
+        egui::pos2(640.0, 400.0),
+        view,
+        a.host.doc.width,
+        a.host.doc.height,
+    );
+    run(
+        &mut a,
+        &ctx,
+        3,
+        vec![
+            egui::Event::PointerMoved(center),
+            egui::Event::PointerButton {
+                pos: center,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Default::default(),
+            },
+            egui::Event::PointerButton {
+                pos: center,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: Default::default(),
+            },
+        ],
+    );
+    run(&mut a, &ctx, 1, Vec::new());
+    let after = a.proof().expect("the proof disappeared").get(640, 400);
+    assert_ne!(
+        before, after,
+        "the proof the canvas draws was not rebuilt after an edit, so the user \
+         would still see the old image"
+    );
+    assert!(
+        after.r > 200 && after.g < 60,
+        "expected red in the proof, found {after:?}"
+    );
+}
+
+#[test]
+fn an_edit_is_visible_in_the_composited_proof_not_just_the_layer() {
+    // A raster layer edit must reach the composite. This is the difference
+    // between "the brush wrote to a buffer" and "the user sees the brush".
+    let (ctx, mut a) = app();
+    run(&mut a, &ctx, 2, Vec::new());
+    // Force the proof to exist and record what the layer looked like.
+    let _ = a.composite_full();
+    let before = a.proof().map(|p| p.get(100, 100));
+    assert!(before.is_some());
+    a.dispatch("filter.invert", &ctx);
+    run(&mut a, &ctx, 1, Vec::new());
+    let after = a.proof().map(|p| p.get(100, 100)).unwrap();
+    assert_ne!(
+        before.unwrap(),
+        after,
+        "inverting the layer did not change the composited proof"
+    );
+}

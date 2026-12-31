@@ -20,6 +20,8 @@ mod canvas_ui;
 mod dialogs;
 mod doc;
 mod fileio;
+#[cfg(test)]
+mod io_smoke;
 mod ops;
 mod panels;
 mod render;

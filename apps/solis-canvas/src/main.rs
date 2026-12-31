@@ -10,6 +10,8 @@ mod canvas_ui;
 mod dialogs;
 mod doc;
 #[cfg(test)]
+mod io_smoke;
+#[cfg(test)]
 mod menu_smoke;
 mod ops;
 mod panels;

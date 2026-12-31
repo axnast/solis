@@ -77,15 +77,16 @@ on anything here — we would rather tell you exactly what works than pretend.
 | **`solis-core`** | Foundation: typed errors, byte-budgeted undo history, cancellation/progress tokens, settings, recovery journals, shortcut maps, timecode units, recent files. | 777 | 11 ✅ |
 | **`solis-color`** | sRGB transfer functions, CIE XYZ/Lab, CMYK separation, 19 blend modes, 3D LUT interpolation. Dependency-free. | 748 | 12 ✅ |
 | **`solis-geom`** | Affine transforms, Bézier math, path model, flattening, strokes with joins/caps/dashing, boolean operations, polygon winding. | 911 | 13 ✅ |
-| **`solis-image`** | The raster kernel: surfaces, tiling, selections, brushes, 15 filters, 17-field adjustments, paint/gradient rasterizer, RAW development, EXR/HDR, EXIF, **PSD import/export**. | 3,259 | 42 ✅ |
+| **`solis-image`** | The raster kernel: surfaces, tiling, selections, brushes, 15 filters, 17-field adjustments, paint/gradient rasterizer, RAW development, EXR/HDR, EXIF, **PSD import/export**. | 3,259 | 45 ✅ |
 | **`solis-text`** | System font discovery (`fontdb`), OpenType shaping (`rustybuzz`), line breaking, alignment, glyph rasterization (`ab_glyph`), text-to-path. | 772 | 7 ✅ |
 | **`solis-ui`** | Shared shell: menus, status bar, shortcuts, offline help, theme switching, zoomable canvas with overlays, histogram, curve editor, color picker, timeline strip, project host, embedded brand marks. | 2,212 | 24 ✅ |
-| **`solis-media`** | Non-destructive timeline (tracks, clips, transitions, keyframes, markers), compositor, PNG-sequence render, optional FFmpeg bridge, proxies, SRT subtitles. | 1,571 | 22 ✅ |
-| **`solis-audio`** | f32 de-interleaved buffers, Symphonia decode, WAV encode, effects, multitrack mixer, resampling/pitch/time-stretch, spectrum analysis, playback. | 1,398 | 16 ✅ |
+| **`solis-media`** | Non-destructive timeline (tracks, clips, transitions, keyframes, markers), compositor, PNG-sequence render, optional FFmpeg bridge, proxies, SRT subtitles. | 1,571 | 26 ✅ |
+| **`solis-audio`** | f32 de-interleaved buffers, Symphonia decode, WAV encode, effects, multitrack mixer, resampling/pitch/time-stretch, spectrum analysis, playback. | 1,398 | 19 ✅ |
 | **`solis-pdf`** | PDF reading/editing via `lopdf` (merge, extract, rotate, delete, optimize, metadata), rasterization via `hayro`, text extraction/search, content builder, vector path output. | 817 | 6 ✅ |
 | **`solis-plugin`** | Sandboxed WebAssembly plugins: manifest + capabilities, `wasmi` host, fuel budget, memory cap, filter/automation ABI v1, install registry. | 650 | 6 ✅ |
 
-**Total library code: ~13,100 lines · 159 unit tests passing, 0 failing.**
+**Total library code: ~13,100 lines · 169 tests passing, 0 failing** (unit tests plus the audio
+mixer and video pipeline end-to-end tests, which are the only consumers of those two crates today).
 
 ---
 
@@ -96,9 +97,9 @@ program with its own document model, undo/redo, autosave and offline user guide.
 
 | Application | Role | Status |
 |---|---|---|
-| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **42 tests passing** (including end-to-end headless UI tests); release binary builds. |
-| **Solis Darkroom** | RAW photo development (Lightroom-class) | ✅ **Working** — persistent catalog, non-destructive develop stack (basic/curve/split-tone/HSL/detail/crop), presets, batch export, bounded proof cache, before/after view. **114 tests passing** (including end-to-end headless UI tests). |
-| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **82 tests passing** (including end-to-end headless UI tests); release binary builds. |
+| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **48 tests passing** (incl. end-to-end headless UI + file I/O tests); release binary builds. |
+| **Solis Darkroom** | RAW photo development (Lightroom-class) | ✅ **Working** — persistent catalog, non-destructive develop stack (basic/curve/split-tone/HSL/detail/crop), presets, batch export, bounded proof cache, before/after view. **115 tests passing** (incl. end-to-end headless UI + catalog-on-disk tests). |
+| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **87 tests passing** (incl. end-to-end headless UI + export tests); release binary builds. |
 | **Solis Motion** | Non-linear video editor (Premiere-class) | ⏳ **Not started** — the `solis-media` timeline, compositor and FFmpeg bridge exist as tested library code, but no Motion application exists yet. |
 | **Solis Press** | Page layout (InDesign-class) | ⏳ Planned |
 | **Solis Bridge** | Asset browser (Bridge-class) | ⏳ Planned |
@@ -222,7 +223,7 @@ cargo test --workspace
 cargo build --release -p solis-canvas -p solis-darkroom -p solis-vector
 ```
 
-`cargo test --workspace` currently reports **400 tests passing, 0 failing** across 23 test binaries.
+`cargo test --workspace` currently reports **419 tests passing, 0 failing** across 25 test binaries.
 
 Binaries land in `target/release/`:
 
@@ -286,11 +287,12 @@ We publish what is real and label what is not. As of this commit:
 
 | Area | State |
 |---|---|
-| 10 engine crates | ✅ Implemented, **162 unit tests passing**, 0 failing |
-| `apps/solis-canvas` | ⚠️ **Alpha** — layered editor with 21 tools, 19 blend modes, masks, adjustment layers, filters, PSD import/export. **42 tests passing**, including end-to-end headless UI tests. |
-| `apps/solis-darkroom` | ⚠️ **Alpha** — catalog + non-destructive RAW developer, presets, batch export. **114 tests passing**, including end-to-end headless UI tests. |
-| `apps/solis-vector` | ⚠️ **Alpha** — Bézier illustration, live shapes, Pathfinder, text on path, SVG/PDF/raster export. **82 tests passing**, including end-to-end headless UI tests. |
-| **Whole workspace** | ✅ **400 tests passing, 0 failing** across 23 test binaries |
+| 10 engine crates | ✅ Implemented, **169 tests passing**, 0 failing |
+| `apps/solis-canvas` | ⚠️ **Alpha** — layered editor with 21 tools, 19 blend modes, masks, adjustment layers, filters, PSD import/export. **48 tests passing**, including end-to-end headless UI tests. |
+| `apps/solis-darkroom` | ⚠️ **Alpha** — catalog + non-destructive RAW developer, presets, batch export. **115 tests passing**, including end-to-end headless UI tests. |
+| `apps/solis-vector` | ⚠️ **Alpha** — Bézier illustration, live shapes, Pathfinder, text on path, SVG/PDF/raster export. **87 tests passing**, including end-to-end headless UI tests. |
+| `solis-media` / `solis-audio` | ⚠️ Library-only: tested end-to-end (real H.264 MP4 verified by ffprobe, real WAV that decodes back), but **no application uses them yet**. |
+| **Whole workspace** | ✅ **419 tests passing, 0 failing** across 25 test binaries |
 | Other 12 applications | ⏳ Not started. No `apps/` directory exists for them yet. |
 | Adobe parity claims | ❌ **None are made.** No benchmark or feature-parity percentage is asserted. |
 | Benchmarks | ⚠️ Only the idle/resource figures below are measured. No throughput or load benchmark exists yet. |
@@ -329,7 +331,7 @@ given.
 | Private (committed) bytes, idle | 119 MB | 104 MB | — |
 | Idle CPU, 4×8 s windows after a 20 s warm-up | **0.000 %** | 0.004 % | **0.000 %** |
 | Threads at idle | 15 | 11 | 16 |
-| Unit + end-to-end tests | 42 | 82 | 114 |
+| Unit + end-to-end tests | 48 | 87 | 115 |
 
 Idle CPU is the sum of `TotalProcessorTime` deltas divided by the window and the core count. All
 three apps repaint on demand only (a gesture, a background job, or a notice that has to expire), so
