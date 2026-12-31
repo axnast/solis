@@ -79,7 +79,7 @@ on anything here — we would rather tell you exactly what works than pretend.
 | **`solis-geom`** | Affine transforms, Bézier math, path model, flattening, strokes with joins/caps/dashing, boolean operations, polygon winding. | 911 | 13 ✅ |
 | **`solis-image`** | The raster kernel: surfaces, tiling, selections, brushes, 15 filters, 17-field adjustments, paint/gradient rasterizer, RAW development, EXR/HDR, EXIF, **PSD import/export**. | 3,259 | 45 ✅ |
 | **`solis-text`** | System font discovery (`fontdb`), OpenType shaping (`rustybuzz`), line breaking, alignment, glyph rasterization (`ab_glyph`), text-to-path. | 772 | 7 ✅ |
-| **`solis-ui`** | Shared shell: menus, status bar, shortcuts, offline help, theme switching, zoomable canvas with overlays, histogram, curve editor, color picker, timeline strip, project host, embedded brand marks. | 2,212 | 24 ✅ |
+| **`solis-ui`** | Shared shell: menus, status bar, shortcuts, offline help, theme switching, zoomable canvas with overlays, histogram, curve editor, color picker, timeline strip, project host, embedded brand marks and **embedded toolbar icon atlas**. | 2,212 | 31 ✅ |
 | **`solis-media`** | Non-destructive timeline (tracks, clips, transitions, keyframes, markers), compositor, PNG-sequence render, optional FFmpeg bridge, proxies, SRT subtitles. | 1,571 | 26 ✅ |
 | **`solis-audio`** | f32 de-interleaved buffers, Symphonia decode, WAV encode, effects, multitrack mixer, resampling/pitch/time-stretch, spectrum analysis, playback. | 1,398 | 19 ✅ |
 | **`solis-pdf`** | PDF reading/editing via `lopdf` (merge, extract, rotate, delete, optimize, metadata), rasterization via `hayro`, text extraction/search, content builder, vector path output. | 817 | 6 ✅ |
@@ -97,9 +97,9 @@ program with its own document model, undo/redo, autosave and offline user guide.
 
 | Application | Role | Status |
 |---|---|---|
-| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **53 tests passing** (incl. end-to-end headless UI + file I/O tests); release binary builds. |
+| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **52 tests passing** (incl. end-to-end headless UI + file I/O tests); release binary builds. |
 | **Solis Darkroom** | RAW photo development (Lightroom-class) | ✅ **Working** — persistent catalog, non-destructive develop stack (basic/curve/split-tone/HSL/detail/crop), presets, batch export, bounded proof cache, before/after view. **115 tests passing** (incl. end-to-end headless UI + catalog-on-disk tests). |
-| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **92 tests passing** (incl. end-to-end headless UI + export tests); release binary builds. |
+| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **89 tests passing** (incl. end-to-end headless UI + export tests); release binary builds. |
 | **Solis Motion** | Non-linear video editor (Premiere-class) | ⏳ **Not started** — the `solis-media` timeline, compositor and FFmpeg bridge exist as tested library code, but no Motion application exists yet. |
 | **Solis Press** | Page layout (InDesign-class) | ⏳ Planned |
 | **Solis Bridge** | Asset browser (Bridge-class) | ⏳ Planned |
@@ -223,7 +223,7 @@ cargo test --workspace
 cargo build --release -p solis-canvas -p solis-darkroom -p solis-vector
 ```
 
-`cargo test --workspace` currently reports **424 tests passing, 0 failing** across 25 test binaries.
+`cargo test --workspace` currently reports **432 tests passing, 0 failing** across 27 test binaries.
 
 Binaries land in `target/release/`:
 
@@ -288,11 +288,11 @@ We publish what is real and label what is not. As of this commit:
 | Area | State |
 |---|---|
 | 10 engine crates | ✅ Implemented, **169 tests passing**, 0 failing |
-| `apps/solis-canvas` | ⚠️ **Alpha** — layered editor with 21 tools, 19 blend modes, masks, adjustment layers, filters, PSD import/export. **53 tests passing**, including end-to-end headless UI tests. |
+| `apps/solis-canvas` | ⚠️ **Alpha** — layered editor with 21 tools, 19 blend modes, masks, adjustment layers, filters, PSD import/export. **52 tests passing**, including end-to-end headless UI tests. |
 | `apps/solis-darkroom` | ⚠️ **Alpha** — catalog + non-destructive RAW developer, presets, batch export. **115 tests passing**, including end-to-end headless UI tests. |
-| `apps/solis-vector` | ⚠️ **Alpha** — Bézier illustration, live shapes, Pathfinder, text on path, SVG/PDF/raster export. **92 tests passing**, including end-to-end headless UI tests. |
+| `apps/solis-vector` | ⚠️ **Alpha** — Bézier illustration, live shapes, Pathfinder, text on path, SVG/PDF/raster export. **89 tests passing**, including end-to-end headless UI tests. |
 | `solis-media` / `solis-audio` | ⚠️ Library-only: tested end-to-end (real H.264 MP4 verified by ffprobe, real WAV that decodes back), but **no application uses them yet**. |
-| **Whole workspace** | ✅ **424 tests passing, 0 failing** across 25 test binaries |
+| **Whole workspace** | ✅ **432 tests passing, 0 failing** across 27 test binaries |
 | Other 12 applications | ⏳ Not started. No `apps/` directory exists for them yet. |
 | Adobe parity claims | ❌ **None are made.** No benchmark or feature-parity percentage is asserted. |
 | Benchmarks | ⚠️ Only the idle/resource figures below are measured. No throughput or load benchmark exists yet. |
@@ -316,6 +316,25 @@ What they do **not** prove: that the visual layout is usable, that every dialog 
 mouse, or that performance under load is acceptable. No human visual review or usability test has
 been done on these builds. Treat the apps as alpha software.
 
+#### A real defect the tests missed
+
+The first screenshot taken of a running build (Windows, default DPI) showed **every tool button as
+an empty box**: the toolbar drew Unicode dingbats (`✥`, `◯`, `✒` …) that are not in any font egui
+bundles. Every engine and headless test still passed, because none of them looks at what a glyph
+actually renders as. It was fixed by replacing the font glyphs with an embedded 24×24 PNG icon
+atlas generated by `cargo run -p xtask -- icons`, and it is now guarded by two tests:
+
+- `crates/solis-ui/src/icons.rs` asserts every embedded icon decodes at the right size, has
+  visible pixels, is not a solid block, and that the `TextureHandle` is retained (caching only the
+  `TextureId` frees the texture immediately, which brought the boxes straight back).
+- `crates/solis-ui/tests/font_coverage.rs` scans every UI string literal in all three apps and
+  asks egui's **proportional** font whether it can draw each non-ASCII character. The first run
+  of that scan found six more tofu characters (`▸`, `●`, `○`, `→`, `⚠`, `★`) that a
+  monospace-only check would have missed — the monospace face has them, the proportional face
+  does not.
+
+Lesson recorded for the remaining apps: a green test suite is not a screenshot.
+
 ### Measured numbers
 
 Every figure below was measured on this machine, not estimated. Reproduce them with the commands
@@ -331,7 +350,7 @@ given.
 | Private (committed) bytes, idle | 119 MB | 104 MB | — |
 | Idle CPU, 4×8 s windows after a 20 s warm-up | **0.000 %** | 0.004 % | **0.000 %** |
 | Threads at idle | 15 | 11 | 16 |
-| Unit + end-to-end tests | 53 | 92 | 115 |
+| Unit + end-to-end tests | 52 | 89 | 115 |
 
 Idle CPU is the sum of `TotalProcessorTime` deltas divided by the window and the core count. All
 three apps repaint on demand only (a gesture, a background job, or a notice that has to expire), so

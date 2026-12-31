@@ -425,7 +425,7 @@ impl DarkroomApp {
                 self.state.last_save_ms = now_ms();
                 self.state.prefs.last_catalog = Some(p.clone());
                 self.save_prefs();
-                self.state.status = format!("New empty catalog → {}", p.display());
+                self.state.status = format!("New empty catalog -> {}", p.display());
                 self.state.notice = Some(("New empty catalog".into(), true));
             }
             Err(e) => {
@@ -833,7 +833,13 @@ impl DarkroomApp {
             }
             ui.separator();
             if let Some(p) = self.state.current_photo() {
-                ui.label(format!("{} · {}★", p.name, p.rating));
+                ui.label(format!(
+                    "{} · {} star{}",
+                    p.name,
+                    p.rating,
+                    if p.rating == 1 { "" } else { "s" }
+                ));
+
                 if p.missing {
                     ui.label(
                         egui::RichText::new("MISSING FILE")

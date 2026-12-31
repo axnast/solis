@@ -77,26 +77,28 @@ impl Tool {
         }
     }
 
-    pub fn glyph(self) -> &'static str {
+    /// The toolbar icon for this tool (an embedded PNG, not a font glyph).
+    pub fn icon(self) -> solis_ui::icons::Icon {
+        use solis_ui::icons::Icon;
         match self {
-            Tool::Select => "↖",
-            Tool::DirectSelect => "⇱",
-            Tool::Pen => "✒",
-            Tool::Curvature => "∿",
-            Tool::Pencil => "✎",
-            Tool::Brush => "🖌",
-            Tool::Text => "T",
-            Tool::Rect => "▭",
-            Tool::Ellipse => "◯",
-            Tool::Polygon => "⬠",
-            Tool::Star => "☆",
-            Tool::Line => "╱",
-            Tool::Spiral => "🌀",
-            Tool::Arc => "◠",
-            Tool::Eyedropper => "⌖",
-            Tool::Knife => "✂",
-            Tool::Hand => "✋",
-            Tool::Zoom => "🔍",
+            Tool::Select => Icon::MOVE,
+            Tool::DirectSelect => Icon::DIRECT_SELECT,
+            Tool::Pen => Icon::PEN,
+            Tool::Curvature => Icon::CURVATURE,
+            Tool::Pencil => Icon::PENCIL,
+            Tool::Brush => Icon::BRUSH,
+            Tool::Text => Icon::TEXT,
+            Tool::Rect => Icon::SHAPE_RECT,
+            Tool::Ellipse => Icon::SHAPE_ELLIPSE,
+            Tool::Polygon => Icon::POLYGON,
+            Tool::Star => Icon::STAR,
+            Tool::Line => Icon::SHAPE_LINE,
+            Tool::Spiral => Icon::SPIRAL,
+            Tool::Arc => Icon::ARC,
+            Tool::Eyedropper => Icon::PICKER,
+            Tool::Knife => Icon::KNIFE,
+            Tool::Hand => Icon::HAND,
+            Tool::Zoom => Icon::ZOOM,
         }
     }
 
@@ -568,12 +570,17 @@ mod tests {
     }
 
     #[test]
-    fn every_tool_has_unique_glyph_and_name() {
-        let mut glyphs = std::collections::HashSet::new();
+    fn every_tool_has_a_distinct_icon_and_name() {
+        let mut icons = std::collections::HashSet::new();
         let mut names = std::collections::HashSet::new();
         for t in Tool::ALL {
-            assert!(glyphs.insert(t.glyph()), "duplicate glyph for {:?}", t);
+            assert!(icons.insert(t.icon().name), "duplicate icon for {:?}", t);
             assert!(names.insert(t.name()), "duplicate name for {:?}", t);
+            assert!(
+                solis_ui::icons::Icon::by_name(t.icon().name).is_some(),
+                "tool {:?} points at an icon missing from the atlas",
+                t
+            );
         }
     }
 

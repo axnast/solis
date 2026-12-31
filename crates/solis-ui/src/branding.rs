@@ -97,7 +97,7 @@ pub fn window_icon(id: &str) -> Option<egui::IconData> {
 /// Unknown ids resolve to the core Solis mark. Textures are cached in egui's
 /// temporary store, so repeated calls in a frame cost only a lookup.
 pub fn texture(ctx: &egui::Context, id: &str) -> Option<egui::TextureHandle> {
-    let key = egui::Id::new(("solis-brand-mark", id));
+    let key = egui::Id::unique(("solis-brand-mark", id));
     if let Some(h) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)) {
         return Some(h);
     }

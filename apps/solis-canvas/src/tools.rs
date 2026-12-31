@@ -56,29 +56,35 @@ impl Tool {
         Tool::Zoom,
     ];
 
-    pub fn glyph(self) -> &'static str {
+    /// The toolbar icon for this tool.
+    ///
+    /// These are embedded PNGs, not font glyphs: the previous implementation used
+    /// Unicode dingbats, none of which exist in egui's bundled fonts, so every
+    /// tool button drew an empty box.
+    pub fn icon(self) -> solis_ui::icons::Icon {
+        use solis_ui::icons::Icon;
         match self {
-            Tool::Move => "✥",
-            Tool::RectSelect => "▭",
-            Tool::EllipseSelect => "◯",
-            Tool::Lasso => "⌇",
-            Tool::PolySelect => "⬡",
-            Tool::MagicWand => "✦",
-            Tool::Crop => "⌗",
-            Tool::Brush => "✎",
-            Tool::Eraser => "⌫",
-            Tool::Clone => "⧉",
-            Tool::Healing => "✚",
-            Tool::Gradient => "◧",
-            Tool::Fill => "◍",
-            Tool::Picker => "⌖",
-            Tool::Text => "T",
-            Tool::ShapeRect => "▬",
-            Tool::ShapeEllipse => "⬭",
-            Tool::ShapeLine => "╱",
-            Tool::Pen => "✒",
-            Tool::Hand => "✋",
-            Tool::Zoom => "🔍",
+            Tool::Move => Icon::MOVE,
+            Tool::RectSelect => Icon::RECT_SELECT,
+            Tool::EllipseSelect => Icon::ELLIPSE_SELECT,
+            Tool::Lasso => Icon::LASSO,
+            Tool::PolySelect => Icon::POLY_SELECT,
+            Tool::MagicWand => Icon::MAGIC_WAND,
+            Tool::Crop => Icon::CROP,
+            Tool::Brush => Icon::BRUSH,
+            Tool::Eraser => Icon::ERASER,
+            Tool::Clone => Icon::CLONE,
+            Tool::Healing => Icon::HEALING,
+            Tool::Gradient => Icon::GRADIENT,
+            Tool::Fill => Icon::FILL,
+            Tool::Picker => Icon::PICKER,
+            Tool::Text => Icon::TEXT,
+            Tool::ShapeRect => Icon::SHAPE_RECT,
+            Tool::ShapeEllipse => Icon::SHAPE_ELLIPSE,
+            Tool::ShapeLine => Icon::SHAPE_LINE,
+            Tool::Pen => Icon::PEN,
+            Tool::Hand => Icon::HAND,
+            Tool::Zoom => Icon::ZOOM,
         }
     }
 
@@ -486,10 +492,22 @@ mod tests {
     }
 
     #[test]
-    fn every_tool_has_unique_glyph() {
+    fn every_tool_has_a_distinct_icon() {
         let mut seen = std::collections::HashSet::new();
         for t in Tool::ALL {
-            assert!(seen.insert(t.glyph()), "duplicate glyph for {:?}", t);
+            assert!(seen.insert(t.icon().name), "duplicate icon for {:?}", t);
+        }
+    }
+
+    #[test]
+    fn every_tool_icon_exists_in_the_atlas() {
+        // Catches a tool that points at an icon name the atlas never embedded.
+        for t in Tool::ALL {
+            assert!(
+                solis_ui::icons::Icon::by_name(t.icon().name).is_some(),
+                "tool {:?} maps to an icon that is not in the atlas",
+                t
+            );
         }
     }
 }

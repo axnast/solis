@@ -16,7 +16,9 @@ impl VectorApp {
 
     pub(crate) fn options_bar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(self.state.tool.glyph()).size(16.0));
+            let icon = self.state.tool.icon();
+            let tint = ui.visuals().text_color();
+            ui.add(egui::Image::new((icon.texture(ui.ctx()), egui::vec2(16.0, 16.0))).tint(tint));
             ui.label(RichText::new(self.state.tool.name()).strong());
             ui.separator();
             let tool = self.state.tool;
@@ -175,7 +177,7 @@ impl VectorApp {
                     .show(ui, |ui| {
                         for (i, t) in crate::state::Tool::ALL.iter().enumerate() {
                             let tip = format!("{} ({})", t.name(), t.shortcut());
-                            if widgets::tool_button(ui, t.glyph(), &tip, self.state.tool == *t)
+                            if widgets::tool_button(ui, t.icon(), &tip, self.state.tool == *t)
                                 .clicked()
                             {
                                 self.set_tool(*t);
@@ -318,10 +320,20 @@ impl VectorApp {
                         )
                     };
                     ui.horizontal(|ui| {
-                        if ui.small_button(if visible { "●" } else { "○" }).clicked() {
+                        let vis = if visible {
+                            solis_ui::icons::Icon::DOT_FILLED
+                        } else {
+                            solis_ui::icons::Icon::DOT_HOLLOW
+                        };
+                        if widgets::icon_button(ui, vis, "Toggle visibility", visible).clicked() {
                             action = Some(LayerAction::ToggleVisible(idx));
                         }
-                        if ui.small_button(if locked { "▣" } else { "▢" }).clicked() {
+                        let lock = if locked {
+                            solis_ui::icons::Icon::LOCK
+                        } else {
+                            solis_ui::icons::Icon::LOCK_OPEN
+                        };
+                        if widgets::icon_button(ui, lock, "Toggle lock", locked).clicked() {
                             action = Some(LayerAction::ToggleLocked(idx));
                         }
                         let label = RichText::new(format!("{name}  ·  {summary}")).size(12.0);

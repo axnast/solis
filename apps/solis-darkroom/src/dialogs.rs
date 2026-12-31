@@ -378,7 +378,7 @@ fn save_preset_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
             if let Some(store) = app.state.preset_store.as_mut() {
                 match store.save(&name, &settings) {
                     Ok(path) => {
-                        app.state.status = format!("Saved preset “{name}” → {}", path.display());
+                        app.state.status = format!("Saved preset “{name}” -> {}", path.display());
                         app.state.notice = Some((format!("Saved preset “{name}”"), true));
                         app.state.preset_name.clear();
                         app.state.dialog = Dialog::None;

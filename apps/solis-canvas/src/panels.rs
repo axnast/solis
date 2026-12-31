@@ -16,7 +16,9 @@ impl CanvasApp {
 
     pub(crate) fn options_bar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(self.state.tool.glyph()).size(16.0));
+            let icon = self.state.tool.icon();
+            let tint = ui.visuals().text_color();
+            ui.add(egui::Image::new((icon.texture(ui.ctx()), egui::vec2(16.0, 16.0))).tint(tint));
             ui.label(RichText::new(self.state.tool.name()).strong());
             ui.separator();
             let tool = self.state.tool;
@@ -157,7 +159,7 @@ impl CanvasApp {
                                 Some(s) => format!("{} ({})", t.name(), s),
                                 None => t.name().to_string(),
                             };
-                            if widgets::tool_button(ui, t.glyph(), &tip, self.state.tool == *t)
+                            if widgets::tool_button(ui, t.icon(), &tip, self.state.tool == *t)
                                 .clicked()
                             {
                                 self.set_tool(*t);
@@ -271,16 +273,34 @@ impl CanvasApp {
                     if ui.button("+").on_hover_text("New layer").clicked() {
                         let _ = self.dispatch("layer.new", ui.ctx());
                     }
-                    if ui.button("⧉").on_hover_text("Duplicate layer").clicked() {
+                    if widgets::icon_button(
+                        ui,
+                        solis_ui::icons::Icon::DUPLICATE,
+                        "Duplicate layer",
+                        false,
+                    )
+                    .clicked()
+                    {
                         let _ = self.dispatch("layer.duplicate", ui.ctx());
                     }
-                    if ui.button("▲").on_hover_text("Move up").clicked() {
+                    if widgets::icon_button(ui, solis_ui::icons::Icon::ARROW_UP, "Move up", false)
+                        .clicked()
+                    {
                         let _ = self.dispatch("layer.up", ui.ctx());
                     }
-                    if ui.button("▼").on_hover_text("Move down").clicked() {
+                    if widgets::icon_button(
+                        ui,
+                        solis_ui::icons::Icon::ARROW_DOWN,
+                        "Move down",
+                        false,
+                    )
+                    .clicked()
+                    {
                         let _ = self.dispatch("layer.down", ui.ctx());
                     }
-                    if ui.button("✕").on_hover_text("Delete layer").clicked() {
+                    if widgets::icon_button(ui, solis_ui::icons::Icon::CLOSE, "Delete layer", false)
+                        .clicked()
+                    {
                         let _ = self.dispatch("layer.delete", ui.ctx());
                     }
                     if ui
@@ -350,10 +370,12 @@ impl CanvasApp {
                         for idx in (0..count).rev() {
                             let (_, name, kind, visible, has_mask, clip, grouped) = &names[idx];
                             ui.horizontal(|ui| {
-                                let eye = if *visible { "👁" } else { "–" };
-                                if ui
-                                    .small_button(eye)
-                                    .on_hover_text("Toggle visibility")
+                                let eye = if *visible {
+                                    solis_ui::icons::Icon::EYE
+                                } else {
+                                    solis_ui::icons::Icon::EYE_OFF
+                                };
+                                if widgets::icon_button(ui, eye, "Toggle visibility", *visible)
                                     .clicked()
                                 {
                                     action = Some(LayerAction::ToggleVisible(idx));

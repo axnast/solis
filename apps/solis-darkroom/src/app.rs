@@ -332,7 +332,12 @@ impl DarkroomState {
         self.catalog.set_rating_many(&ids, stars);
         self.catalog_dirty = true;
         self.refresh_visible();
-        self.status = format!("Rated {} photo(s) {stars}★", ids.len());
+        self.status = format!(
+            "Rated {} photo(s) {stars} star{}",
+            ids.len(),
+            if stars == 1 { "" } else { "s" }
+        );
+
         ids.len()
     }
 

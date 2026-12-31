@@ -32,12 +32,50 @@ pub fn section(ui: &mut Ui, title: &str) {
     ui.separator();
 }
 
-/// A selectable tool button with a glyph and tooltip.
-pub fn tool_button(ui: &mut Ui, glyph: &str, tooltip: &str, selected: bool) -> Response {
-    let text = RichText::new(glyph).size(16.0);
-    let button = egui::Button::new(text)
+/// A selectable tool button with an icon and tooltip.
+///
+/// The icon is tinted from the widget's text colour so it tracks the theme and
+/// the selected state without needing a second asset.
+pub fn tool_button(
+    ui: &mut Ui,
+    icon: crate::icons::Icon,
+    tooltip: &str,
+    selected: bool,
+) -> Response {
+    let tint = if selected {
+        ui.visuals().selection.stroke.color
+    } else {
+        ui.visuals().text_color()
+    };
+    let tex = icon.texture(ui.ctx());
+    let image = egui::Image::new((tex, egui::vec2(16.0, 16.0))).tint(tint);
+    let button = egui::Button::image(image)
         .selected(selected)
         .min_size(egui::vec2(32.0, 28.0));
+    ui.add(button).on_hover_text(tooltip)
+}
+
+/// A small square icon button for inline panel controls (layer visibility,
+/// lock, delete, reorder).
+///
+/// These used to be Unicode symbols (`▲`, `✕`, `👁`), none of which the bundled
+/// fonts contain, so they drew as empty boxes. An icon button needs no label.
+pub fn icon_button(
+    ui: &mut Ui,
+    icon: crate::icons::Icon,
+    tooltip: &str,
+    selected: bool,
+) -> Response {
+    let tint = if selected {
+        ui.visuals().selection.stroke.color
+    } else {
+        ui.visuals().weak_text_color()
+    };
+    let tex = icon.texture(ui.ctx());
+    let image = egui::Image::new((tex, egui::vec2(12.0, 12.0))).tint(tint);
+    let button = egui::Button::image(image)
+        .selected(selected)
+        .min_size(egui::vec2(20.0, 18.0));
     ui.add(button).on_hover_text(tooltip)
 }
 

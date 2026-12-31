@@ -10,6 +10,7 @@ pub mod color_picker;
 pub mod curve_editor;
 pub mod help;
 pub mod histogram;
+pub mod icons;
 pub mod project;
 pub mod shell;
 pub mod theme;

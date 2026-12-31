@@ -228,7 +228,7 @@ pub fn filmstrip(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
         ui.add_space(12.0);
         if app.state.catalog.is_empty() {
             ui.label(RichText::new("The catalog is empty.").strong());
-            ui.label("Import a folder from Catalog ▸ Import folder… (Ctrl+I), or drop files onto this window.");
+            ui.label("Import a folder from Catalog > Import folder… (Ctrl+I), or drop files onto this window.");
         } else {
             ui.label(RichText::new("No photo matches the filter.").strong());
             if ui.button("Clear filter").clicked() {
@@ -615,11 +615,21 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
             .monospace(),
     );
     if missing {
-        ui.label(
-            RichText::new("⚠ file not found on disk")
-                .color(Chrome::DANGER)
-                .size(11.0),
-        );
+        ui.horizontal(|ui| {
+            let tint = Chrome::DANGER;
+            ui.add(
+                egui::Image::new((
+                    solis_ui::icons::Icon::CLOSE.texture(ui.ctx()),
+                    egui::vec2(11.0, 11.0),
+                ))
+                .tint(tint),
+            );
+            ui.label(
+                RichText::new("file not found on disk")
+                    .color(tint)
+                    .size(11.0),
+            );
+        });
     }
     ui.separator();
 
@@ -666,10 +676,19 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
         ui.label(RichText::new("Rating").weak().size(12.0));
         for i in 1..=5u8 {
             let filled = i <= rating;
-            let btn = egui::Button::new(
-                RichText::new(if filled { "●" } else { "○" })
-                    .color(Chrome::STAR)
-                    .size(15.0),
+            // Icon buttons, not ●/○: the proportional font has neither glyph.
+            let icon = if filled {
+                solis_ui::icons::Icon::STAR_FILLED
+            } else {
+                solis_ui::icons::Icon::STAR
+            };
+            let tint = if filled {
+                Chrome::STAR
+            } else {
+                ui.visuals().weak_text_color()
+            };
+            let btn = egui::Button::image(
+                egui::Image::new((icon.texture(ui.ctx()), egui::vec2(15.0, 15.0))).tint(tint),
             )
             .frame(false);
             if ui.add(btn).on_hover_text(format!("{i} star(s)")).clicked() {
@@ -1210,7 +1229,7 @@ pub fn centre(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
         let (rect, _resp) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         ui.painter().rect_filled(rect, 0.0, Chrome::CANVAS_BG);
         let msg = if app.state.catalog.is_empty() {
-            "No photos yet.\n\nCatalog ▸ Import folder… (Ctrl+I), or drop a folder onto the window."
+            "No photos yet.\n\nCatalog > Import folder… (Ctrl+I), or drop a folder onto the window."
                 .to_string()
         } else if missing_after && app.state.current.is_some() {
             let (w, h) = app.current_image_dims().unwrap_or((0, 0));
