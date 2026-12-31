@@ -120,9 +120,7 @@ impl AudioBuffer {
         if frames == 0 {
             return;
         }
-        let loud = |i: usize| -> bool {
-            self.channels.iter().any(|ch| ch[i].abs() > threshold)
-        };
+        let loud = |i: usize| -> bool { self.channels.iter().any(|ch| ch[i].abs() > threshold) };
         let mut start = 0;
         while start < frames && !loud(start) {
             start += 1;

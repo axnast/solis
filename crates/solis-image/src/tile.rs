@@ -29,8 +29,8 @@ impl TiledImage {
             width,
             height,
             tile_size,
-            tiles_x: (width + tile_size - 1) / tile_size,
-            tiles_y: (height + tile_size - 1) / tile_size,
+            tiles_x: width.div_ceil(tile_size),
+            tiles_y: height.div_ceil(tile_size),
             tiles: HashMap::new(),
             revision: 0,
         }

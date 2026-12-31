@@ -27,7 +27,12 @@ pub struct StrokeStyle {
 
 impl Default for StrokeStyle {
     fn default() -> Self {
-        Self { width: 1.0, join: LineJoin::Miter, cap: LineCap::Butt, miter_limit: 4.0 }
+        Self {
+            width: 1.0,
+            join: LineJoin::Miter,
+            cap: LineCap::Butt,
+            miter_limit: 4.0,
+        }
     }
 }
 
@@ -63,8 +68,13 @@ pub fn stroke_polyline(points: &[Point], style: StrokeStyle, closed: bool) -> Pa
     let mut out = Path::new();
     if points.len() < 2 {
         if points.len() == 1 && style.cap == LineCap::Round {
-            out.subpaths
-                .push(Path::ellipse(points[0], hw, hw).subpaths.into_iter().next().unwrap());
+            out.subpaths.push(
+                Path::ellipse(points[0], hw, hw)
+                    .subpaths
+                    .into_iter()
+                    .next()
+                    .unwrap(),
+            );
         }
         return out;
     }
@@ -73,13 +83,21 @@ pub fn stroke_polyline(points: &[Point], style: StrokeStyle, closed: bool) -> Pa
     let n = points.len();
     for i in 0..n {
         let prev = if i == 0 {
-            if closed { points[n - 1] } else { points[0] }
+            if closed {
+                points[n - 1]
+            } else {
+                points[0]
+            }
         } else {
             points[i - 1]
         };
         let cur = points[i];
         let next = if i + 1 >= n {
-            if closed { points[0] } else { points[n - 1] }
+            if closed {
+                points[0]
+            } else {
+                points[n - 1]
+            }
         } else {
             points[i + 1]
         };
@@ -141,7 +159,8 @@ pub fn stroke_polyline(points: &[Point], style: StrokeStyle, closed: bool) -> Pa
 /// Collapse degenerate verbs for cleaner serialization.
 pub fn simplify(path: &mut Path) {
     for sp in &mut path.subpaths {
-        sp.verbs.retain(|v: &PathVerb| v.p0().dist(v.p3()) > 1e-5 || !v.is_line());
+        sp.verbs
+            .retain(|v: &PathVerb| v.p0().dist(v.p3()) > 1e-5 || !v.is_line());
     }
     path.subpaths.retain(|sp| !sp.verbs.is_empty());
 }
@@ -159,7 +178,14 @@ mod tests {
     #[test]
     fn stroke_area_positive() {
         let pts = vec![Point::new(0.0, 0.0), Point::new(10.0, 0.0)];
-        let p = stroke_polyline(&pts, StrokeStyle { width: 2.0, ..Default::default() }, false);
+        let p = stroke_polyline(
+            &pts,
+            StrokeStyle {
+                width: 2.0,
+                ..Default::default()
+            },
+            false,
+        );
         assert!(p.area() > 15.0);
     }
 }

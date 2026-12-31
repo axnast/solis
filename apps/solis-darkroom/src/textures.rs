@@ -47,13 +47,22 @@ impl TextureBank {
     }
 
     /// Make sure a thumbnail texture exists for `key`. Returns its id.
-    pub fn thumb_texture(&mut self, ctx: &Context, cache: &ProofCache, key: ProofKey) -> Option<egui::TextureId> {
+    pub fn thumb_texture(
+        &mut self,
+        ctx: &Context,
+        cache: &ProofCache,
+        key: ProofKey,
+    ) -> Option<egui::TextureId> {
         if let Some(t) = self.thumbs.get(&key) {
             return Some(t.id());
         }
         let proof = cache.peek(&key)?;
         let image = to_color_image(&proof.surface);
-        let handle = ctx.load_texture(format!("dr-thumb-{}", key.settings_hash), image, TextureOptions::LINEAR);
+        let handle = ctx.load_texture(
+            format!("dr-thumb-{}", key.settings_hash),
+            image,
+            TextureOptions::LINEAR,
+        );
         self.uploads += 1;
         self.thumbs.insert(key, handle);
         self.thumb_order.push(key);
@@ -65,7 +74,12 @@ impl TextureBank {
     }
 
     /// Upload the canvas proof if it changed. Returns the texture id.
-    pub fn canvas_texture(&mut self, ctx: &Context, key: ProofKey, proof: &Proof) -> egui::TextureId {
+    pub fn canvas_texture(
+        &mut self,
+        ctx: &Context,
+        key: ProofKey,
+        proof: &Proof,
+    ) -> egui::TextureId {
         let needs_upload = match &self.canvas {
             Some((k, _)) => *k != key,
             None => true,
@@ -76,11 +90,19 @@ impl TextureBank {
             self.uploads += 1;
             self.canvas = Some((key, handle));
         }
-        self.canvas.as_ref().map(|(_, t)| t.id()).unwrap_or(egui::TextureId::Managed(0))
+        self.canvas
+            .as_ref()
+            .map(|(_, t)| t.id())
+            .unwrap_or(egui::TextureId::Managed(0))
     }
 
     /// Upload the "before" proof used by split view, if it changed.
-    pub fn before_texture(&mut self, ctx: &Context, key: ProofKey, proof: &Proof) -> egui::TextureId {
+    pub fn before_texture(
+        &mut self,
+        ctx: &Context,
+        key: ProofKey,
+        proof: &Proof,
+    ) -> egui::TextureId {
         let needs_upload = match &self.before_canvas {
             Some((k, _)) => *k != key,
             None => true,
@@ -91,7 +113,10 @@ impl TextureBank {
             self.uploads += 1;
             self.before_canvas = Some((key, handle));
         }
-        self.before_canvas.as_ref().map(|(_, t)| t.id()).unwrap_or(egui::TextureId::Managed(0))
+        self.before_canvas
+            .as_ref()
+            .map(|(_, t)| t.id())
+            .unwrap_or(egui::TextureId::Managed(0))
     }
 
     /// Histogram of the currently displayed proof (cached per key).

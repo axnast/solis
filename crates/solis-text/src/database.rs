@@ -24,7 +24,9 @@ impl FontDatabase {
     }
 
     pub fn empty() -> Self {
-        Self { db: fontdb::Database::new() }
+        Self {
+            db: fontdb::Database::new(),
+        }
     }
 
     /// Load a font file from disk (TTF/OTF/TTC). Returns false on parse failure.

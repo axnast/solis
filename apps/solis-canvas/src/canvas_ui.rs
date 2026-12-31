@@ -28,7 +28,12 @@ impl CanvasApp {
             self.draw_rulers(ui, avail, doc_w, doc_h);
         }
 
-        let (response, doc_ptr) = self.canvas.show_with_response(ui, &proof, self.state.revision, Color32::from_rgb(28, 29, 33));
+        let (response, doc_ptr) = self.canvas.show_with_response(
+            ui,
+            &proof,
+            self.state.revision,
+            Color32::from_rgb(28, 29, 33),
+        );
         let viewport = self.canvas.viewport_rect();
         self.state.cursor_doc = doc_ptr.map(|p| Point::new(p.x, p.y));
         self.state.cursor_left = doc_ptr.is_none();
@@ -50,11 +55,20 @@ impl CanvasApp {
                 let zoom = self.canvas.zoom;
                 let center = self.canvas.doc_to_screen(p, viewport, doc_w, doc_h);
                 painter.circle_stroke(center, radius * zoom, Stroke::new(1.0, Color32::WHITE));
-                painter.circle_stroke(center, radius * zoom + 1.0, Stroke::new(1.0, Color32::from_black_alpha(140)));
+                painter.circle_stroke(
+                    center,
+                    radius * zoom + 1.0,
+                    Stroke::new(1.0, Color32::from_black_alpha(140)),
+                );
             }
         }
         let rect = response.rect;
-        painter.rect_stroke(rect, 0.0, Stroke::new(1.0, Color32::from_white_alpha(18)), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            rect,
+            0.0,
+            Stroke::new(1.0, Color32::from_white_alpha(18)),
+            egui::StrokeKind::Inside,
+        );
 
         // Tool interaction.
         self.handle_tool_input(ui, &response, doc_ptr, doc_w, doc_h);
@@ -63,7 +77,9 @@ impl CanvasApp {
     // ------------------------------------------------------------- overlays
 
     fn draw_selection(&self, painter: &egui::Painter, doc_w: u32, doc_h: u32) {
-        let Some(mask) = &self.host.doc.selection else { return };
+        let Some(mask) = &self.host.doc.selection else {
+            return;
+        };
         if mask.1 != doc_w || mask.2 != doc_h {
             return;
         }
@@ -87,27 +103,35 @@ impl CanvasApp {
                 if left && right && up && down {
                     continue;
                 }
-                let p = self.canvas.doc_to_screen(
-                    Pos2::new(x as f32, y as f32),
-                    view,
-                    doc_w,
-                    doc_h,
-                );
-                if p.x < view.left() - 4.0 || p.x > view.right() + 4.0 || p.y < view.top() - 4.0 || p.y > view.bottom() + 4.0 {
+                let p =
+                    self.canvas
+                        .doc_to_screen(Pos2::new(x as f32, y as f32), view, doc_w, doc_h);
+                if p.x < view.left() - 4.0
+                    || p.x > view.right() + 4.0
+                    || p.y < view.top() - 4.0
+                    || p.y > view.bottom() + 4.0
+                {
                     continue;
                 }
                 path.push(p);
             }
         }
         for p in path {
-            painter.rect_filled(Rect::from_center_size(p, Vec2::splat(zoom.max(1.0))), 0.0, Color32::WHITE);
+            painter.rect_filled(
+                Rect::from_center_size(p, Vec2::splat(zoom.max(1.0))),
+                0.0,
+                Color32::WHITE,
+            );
         }
         let _ = &mut Vec::<u8>::new();
     }
 
     fn draw_gesture(&self, painter: &egui::Painter, doc_w: u32, doc_h: u32) {
         let view = self.canvas.viewport_rect();
-        let to = |p: Point| self.canvas.doc_to_screen(Pos2::new(p.x, p.y), view, doc_w, doc_h);
+        let to = |p: Point| {
+            self.canvas
+                .doc_to_screen(Pos2::new(p.x, p.y), view, doc_w, doc_h)
+        };
         let white = Stroke::new(1.5, Color32::WHITE);
         let dashed = Stroke::new(1.0, Color32::from_white_alpha(160));
         match &self.state.gesture {
@@ -125,7 +149,10 @@ impl CanvasApp {
                 let mut pts = Vec::with_capacity(65);
                 for i in 0..=64 {
                     let t = i as f32 / 64.0 * std::f32::consts::TAU;
-                    pts.push(r.center() + Vec2::new(r.width() * 0.5 * t.cos(), r.height() * 0.5 * t.sin()));
+                    pts.push(
+                        r.center()
+                            + Vec2::new(r.width() * 0.5 * t.cos(), r.height() * 0.5 * t.sin()),
+                    );
                 }
                 painter.add(egui::Shape::line(pts, white));
             }
@@ -150,7 +177,12 @@ impl CanvasApp {
             Gesture::Shape { start, current } => {
                 let a = to(*start);
                 let b = to(*current);
-                painter.rect_stroke(Rect::from_two_pos(a, b), 0.0, dashed, egui::StrokeKind::Inside);
+                painter.rect_stroke(
+                    Rect::from_two_pos(a, b),
+                    0.0,
+                    dashed,
+                    egui::StrokeKind::Inside,
+                );
             }
             _ => {}
         }
@@ -172,14 +204,25 @@ impl CanvasApp {
     fn draw_rulers(&self, ui: &mut egui::Ui, avail: Rect, doc_w: u32, doc_h: u32) {
         let bar = 18.0;
         let zoom = self.canvas.zoom;
-        let view = Rect::from_min_size(Pos2::new(avail.left() + bar * 0.0, avail.top() + bar), Vec2::new(avail.width(), avail.height() - bar));
+        let view = Rect::from_min_size(
+            Pos2::new(avail.left() + bar * 0.0, avail.top() + bar),
+            Vec2::new(avail.width(), avail.height() - bar),
+        );
         let painter = ui.painter_at(avail);
         let bg = Color32::from_rgb(20, 21, 24);
-        painter.rect_filled(Rect::from_min_size(avail.min, Vec2::new(avail.width(), bar)), 0.0, bg);
+        painter.rect_filled(
+            Rect::from_min_size(avail.min, Vec2::new(avail.width(), bar)),
+            0.0,
+            bg,
+        );
         // Step chosen so labels are at least 60px apart.
         let mut step = 10.0f32;
         while step * zoom < 60.0 {
-            step *= if (step / zoom).log10().fract() < 0.5 { 2.0 } else { 2.5 };
+            step *= if (step / zoom).log10().fract() < 0.5 {
+                2.0
+            } else {
+                2.5
+            };
             if step > 10_000.0 {
                 break;
             }
@@ -191,7 +234,10 @@ impl CanvasApp {
             let px = origin_x + x * zoom;
             if px >= view.left() {
                 painter.line_segment(
-                    [Pos2::new(px, avail.top() + bar * 0.6), Pos2::new(px, avail.top() + bar)],
+                    [
+                        Pos2::new(px, avail.top() + bar * 0.6),
+                        Pos2::new(px, avail.top() + bar),
+                    ],
                     Stroke::new(1.0, Color32::from_white_alpha(90)),
                 );
                 painter.text(
@@ -228,7 +274,8 @@ impl CanvasApp {
         // Alt+click with the clone tool sets the sample source.
         if tool == Tool::Clone && alt && response.clicked() {
             self.state.clone_offset = Some(p);
-            self.state.notify(format!("Clone source set at {:.0},{:.0}", p.x, p.y), true);
+            self.state
+                .notify(format!("Clone source set at {:.0},{:.0}", p.x, p.y), true);
             return;
         }
         // Eyedropper style sampling with Alt on painting tools.
@@ -239,7 +286,8 @@ impl CanvasApp {
                 let c = surface.get(sx.min(surface.width - 1), sy.min(surface.height - 1));
                 self.state.brush.color = c;
                 self.picker.color = c;
-                self.state.notify(format!("Picked #{:02X}{:02X}{:02X}", c.r, c.g, c.b), true);
+                self.state
+                    .notify(format!("Picked #{:02X}{:02X}{:02X}", c.r, c.g, c.b), true);
             }
             return;
         }
@@ -248,8 +296,18 @@ impl CanvasApp {
         if tool.is_selection() {
             if response.drag_started() || (response.clicked() && tool == Tool::MagicWand) {
                 match tool {
-                    Tool::RectSelect => self.state.gesture = Gesture::Rect { start: p, current: p },
-                    Tool::EllipseSelect => self.state.gesture = Gesture::Ellipse { start: p, current: p },
+                    Tool::RectSelect => {
+                        self.state.gesture = Gesture::Rect {
+                            start: p,
+                            current: p,
+                        }
+                    }
+                    Tool::EllipseSelect => {
+                        self.state.gesture = Gesture::Ellipse {
+                            start: p,
+                            current: p,
+                        }
+                    }
                     Tool::Lasso => self.state.gesture = Gesture::Lasso { points: vec![p] },
                     Tool::MagicWand => {
                         if let Some(surf) = self.proof() {
@@ -283,11 +341,13 @@ impl CanvasApp {
             }
             if response.dragged() {
                 match &mut self.state.gesture {
-                    Gesture::Rect { current, .. } | Gesture::Ellipse { current, .. } => *current = p,
-                    Gesture::Lasso { points } => {
-                        if points.last().map(|l| l.dist(p) > 1.5).unwrap_or(true) {
-                            points.push(p);
-                        }
+                    Gesture::Rect { current, .. } | Gesture::Ellipse { current, .. } => {
+                        *current = p
+                    }
+                    Gesture::Lasso { points }
+                        if points.last().map(|l| l.dist(p) > 1.5).unwrap_or(true) =>
+                    {
+                        points.push(p);
                     }
                     _ => {}
                 }
@@ -307,7 +367,10 @@ impl CanvasApp {
         match tool {
             Tool::Crop => {
                 if response.drag_started() {
-                    self.state.gesture = Gesture::Crop { start: p, current: p };
+                    self.state.gesture = Gesture::Crop {
+                        start: p,
+                        current: p,
+                    };
                 }
                 if response.dragged() {
                     if let Gesture::Crop { current, .. } = &mut self.state.gesture {
@@ -320,7 +383,10 @@ impl CanvasApp {
             }
             Tool::Gradient => {
                 if response.drag_started() && in_bounds {
-                    self.state.gesture = Gesture::Gradient { start: p, current: p };
+                    self.state.gesture = Gesture::Gradient {
+                        start: p,
+                        current: p,
+                    };
                 }
                 if response.dragged() {
                     if let Gesture::Gradient { current, .. } = &mut self.state.gesture {
@@ -361,7 +427,10 @@ impl CanvasApp {
             }
             Tool::ShapeRect | Tool::ShapeEllipse | Tool::ShapeLine => {
                 if response.drag_started() && in_bounds {
-                    self.state.gesture = Gesture::Shape { start: p, current: p };
+                    self.state.gesture = Gesture::Shape {
+                        start: p,
+                        current: p,
+                    };
                 }
                 if response.dragged() {
                     if let Gesture::Shape { current, .. } = &mut self.state.gesture {
@@ -375,17 +444,30 @@ impl CanvasApp {
             Tool::Move => {
                 if response.drag_started() && in_bounds {
                     let off = self.host.doc.active().map(|l| l.offset).unwrap_or([0, 0]);
-                    self.state.gesture = Gesture::Transform { start: p, current: p, layer_offset: off };
+                    self.state.gesture = Gesture::Transform {
+                        start: p,
+                        current: p,
+                        layer_offset: off,
+                    };
                 }
                 if response.dragged() {
-                    if let Gesture::Transform { start, layer_offset, .. } = self.state.gesture {
+                    if let Gesture::Transform {
+                        start,
+                        layer_offset,
+                        ..
+                    } = self.state.gesture
+                    {
                         let dx = (p.x - start.x).round() as i32;
                         let dy = (p.y - start.y).round() as i32;
                         let idx = self.host.doc.active_layer;
                         if let Some(l) = self.host.doc.layers.get_mut(idx) {
                             l.offset = [layer_offset[0] + dx, layer_offset[1] + dy];
                         }
-                        self.state.gesture = Gesture::Transform { start, current: p, layer_offset };
+                        self.state.gesture = Gesture::Transform {
+                            start,
+                            current: p,
+                            layer_offset,
+                        };
                     }
                 }
                 if response.drag_stopped() {
@@ -404,7 +486,11 @@ impl CanvasApp {
                         Tool::Healing => "Healing Brush",
                         _ => "Brush",
                     });
-                    self.state.stroke_seed = self.state.stroke_seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                    self.state.stroke_seed = self
+                        .state
+                        .stroke_seed
+                        .wrapping_mul(1664525)
+                        .wrapping_add(1013904223);
                     self.state.gesture = Gesture::Stroke { last: p };
                     self.paint_segment(p, p);
                 }
@@ -444,17 +530,37 @@ impl CanvasApp {
             Tool::Eraser => {
                 let mut brush = self.state.brush.brush.clone();
                 brush.mode = solis_image::brush::BrushMode::Erase;
-                ok = crate::ops::brush_segment(&mut self.host.doc, &brush, a, b, color, pressure, seed);
+                ok = crate::ops::brush_segment(
+                    &mut self.host.doc,
+                    &brush,
+                    a,
+                    b,
+                    color,
+                    pressure,
+                    seed,
+                );
             }
             Tool::Clone => {
                 let offset = self.state.clone_offset.unwrap_or(Point::new(0.0, 0.0));
                 let source = Point::new(a.x + offset.x, a.y + offset.y);
                 let dest_off = Point::new(source.x - a.x, source.y - a.y);
-                ok = crate::ops::clone_stamp(&mut self.host.doc, dest_off, a, radius, self.state.brush.brush.opacity);
+                ok = crate::ops::clone_stamp(
+                    &mut self.host.doc,
+                    dest_off,
+                    a,
+                    radius,
+                    self.state.brush.brush.opacity,
+                );
                 if a.dist(b) > 0.5 {
                     let source_b = Point::new(b.x + offset.x, b.y + offset.y);
                     let off_b = Point::new(source_b.x - b.x, source_b.y - b.y);
-                    crate::ops::clone_stamp(&mut self.host.doc, off_b, b, radius, self.state.brush.brush.opacity);
+                    crate::ops::clone_stamp(
+                        &mut self.host.doc,
+                        off_b,
+                        b,
+                        radius,
+                        self.state.brush.brush.opacity,
+                    );
                 }
             }
             Tool::Healing => {
@@ -462,7 +568,15 @@ impl CanvasApp {
             }
             _ => {
                 let brush = self.state.brush.brush.clone();
-                ok = crate::ops::brush_segment(&mut self.host.doc, &brush, a, b, color, pressure, seed);
+                ok = crate::ops::brush_segment(
+                    &mut self.host.doc,
+                    &brush,
+                    a,
+                    b,
+                    color,
+                    pressure,
+                    seed,
+                );
             }
         }
         if ok {
@@ -511,7 +625,9 @@ fn ops_fill(
     let tol = tolerance.clamp(0.0, 1.0) * 1.732;
     let similar = |c: solis_color::Rgba8| -> bool {
         let v = c.to_f32();
-        let d = ((v[0] - target[0]).powi(2) + (v[1] - target[1]).powi(2) + (v[2] - target[2]).powi(2)).sqrt();
+        let d =
+            ((v[0] - target[0]).powi(2) + (v[1] - target[1]).powi(2) + (v[2] - target[2]).powi(2))
+                .sqrt();
         d <= tol
     };
     let mut seen = vec![false; (w * h) as usize];

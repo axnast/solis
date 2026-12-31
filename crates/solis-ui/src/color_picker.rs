@@ -23,7 +23,8 @@ impl ColorPicker {
     /// Show the picker. Returns true if the color changed.
     pub fn ui(&mut self, ui: &mut Ui) -> bool {
         let mut changed = false;
-        let mut c32 = Color32::from_rgba_unmultiplied(self.color.r, self.color.g, self.color.b, self.color.a);
+        let mut c32 =
+            Color32::from_rgba_unmultiplied(self.color.r, self.color.g, self.color.b, self.color.a);
         ui.horizontal(|ui| {
             ui.label("Color");
             if ui.color_edit_button_srgba(&mut c32).changed() {
@@ -44,19 +45,23 @@ impl ColorPicker {
                 }
             }
         });
-        if changed {
-            if !self.recent.contains(&self.color) {
-                self.recent.insert(0, self.color);
-                self.recent.truncate(12);
-            }
+        if changed && !self.recent.contains(&self.color) {
+            self.recent.insert(0, self.color);
+            self.recent.truncate(12);
         }
         if !self.recent.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 for (i, c) in self.recent.iter().enumerate() {
                     let col = Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a);
-                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::click());
+                    let (rect, resp) =
+                        ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::click());
                     ui.painter().rect_filled(rect, 3.0, col);
-                    ui.painter().rect_stroke(rect, 3.0, egui::Stroke::new(1.0, Color32::from_white_alpha(80)), egui::StrokeKind::Inside);
+                    ui.painter().rect_stroke(
+                        rect,
+                        3.0,
+                        egui::Stroke::new(1.0, Color32::from_white_alpha(80)),
+                        egui::StrokeKind::Inside,
+                    );
                     if resp.clicked() {
                         self.color = *c;
                         changed = true;
@@ -92,8 +97,14 @@ mod tests {
     use super::*;
     #[test]
     fn parses_hex_forms() {
-        assert_eq!(parse_hex("#ff8000").unwrap(), solis_color::Rgba8::new(255, 128, 0, 255));
-        assert_eq!(parse_hex("fff").unwrap(), solis_color::Rgba8::new(255, 255, 255, 255));
+        assert_eq!(
+            parse_hex("#ff8000").unwrap(),
+            solis_color::Rgba8::new(255, 128, 0, 255)
+        );
+        assert_eq!(
+            parse_hex("fff").unwrap(),
+            solis_color::Rgba8::new(255, 255, 255, 255)
+        );
         assert!(parse_hex("zzz").is_none());
         assert!(parse_hex("#12345").is_none());
     }

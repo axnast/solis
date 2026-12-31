@@ -10,7 +10,11 @@ pub struct HelpEntry {
 
 impl HelpEntry {
     pub fn new(title: impl Into<String>, body: impl Into<String>) -> Self {
-        Self { title: title.into(), body: body.into(), shortcut: None }
+        Self {
+            title: title.into(),
+            body: body.into(),
+            shortcut: None,
+        }
     }
     pub fn with_shortcut(mut self, s: impl Into<String>) -> Self {
         self.shortcut = Some(s.into());

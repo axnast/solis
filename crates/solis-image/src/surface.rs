@@ -15,7 +15,11 @@ pub struct Surface {
 impl Surface {
     pub fn new(width: u32, height: u32) -> Self {
         let len = width as usize * height as usize * 4;
-        Self { width, height, data: vec![0; len] }
+        Self {
+            width,
+            height,
+            data: vec![0; len],
+        }
     }
 
     pub fn filled(width: u32, height: u32, color: Rgba8) -> Self {
@@ -25,8 +29,16 @@ impl Surface {
     }
 
     pub fn from_rgba(width: u32, height: u32, data: Vec<u8>) -> Self {
-        assert_eq!(data.len(), width as usize * height as usize * 4, "surface buffer size mismatch");
-        Self { width, height, data }
+        assert_eq!(
+            data.len(),
+            width as usize * height as usize * 4,
+            "surface buffer size mismatch"
+        );
+        Self {
+            width,
+            height,
+            data,
+        }
     }
 
     pub fn len_pixels(&self) -> usize {
@@ -38,7 +50,7 @@ impl Surface {
     }
 
     pub fn fill(&mut self, color: Rgba8) {
-        for px in self.data.chunks_exact_mut(4) {
+        for px in self.data.as_chunks_mut::<4>().0 {
             px.copy_from_slice(&[color.r, color.g, color.b, color.a]);
         }
     }
@@ -59,7 +71,12 @@ impl Surface {
             return Rgba8::TRANSPARENT;
         }
         let i = self.index(x, y);
-        Rgba8::new(self.data[i], self.data[i + 1], self.data[i + 2], self.data[i + 3])
+        Rgba8::new(
+            self.data[i],
+            self.data[i + 1],
+            self.data[i + 2],
+            self.data[i + 3],
+        )
     }
 
     #[inline]
@@ -140,7 +157,14 @@ impl Surface {
     }
 
     /// Composite `src` over `self` at integer offset using the given blend mode and opacity.
-    pub fn composite_over(&mut self, src: &Surface, ox: i32, oy: i32, mode: BlendMode, opacity: f32) {
+    pub fn composite_over(
+        &mut self,
+        src: &Surface,
+        ox: i32,
+        oy: i32,
+        mode: BlendMode,
+        opacity: f32,
+    ) {
         for sy in 0..src.height as i32 {
             let dy = oy + sy;
             if dy < 0 || dy >= self.height as i32 {
@@ -157,7 +181,11 @@ impl Surface {
                 }
                 let b = self.get(dx as u32, dy as u32);
                 let out = composite(mode, b.to_f32(), s.to_f32(), opacity);
-                self.set(dx as u32, dy as u32, Rgba8::from_f32(out[0], out[1], out[2], out[3]));
+                self.set(
+                    dx as u32,
+                    dy as u32,
+                    Rgba8::from_f32(out[0], out[1], out[2], out[3]),
+                );
             }
         }
     }
@@ -167,7 +195,7 @@ impl Surface {
         if mask.len() != self.len_pixels() {
             return;
         }
-        for (i, px) in self.data.chunks_exact_mut(4).enumerate() {
+        for (i, px) in self.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let m = mask[i];
             if m == 0 {
                 continue;
@@ -205,9 +233,13 @@ impl Surface {
         for ty in 0..th {
             for tx in 0..tw {
                 let x0 = (tx as f32 * step_x) as u32;
-                let x1 = (((tx + 1) as f32 * step_x).ceil() as u32).min(self.width).max(x0 + 1);
+                let x1 = (((tx + 1) as f32 * step_x).ceil() as u32)
+                    .min(self.width)
+                    .max(x0 + 1);
                 let y0 = (ty as f32 * step_y) as u32;
-                let y1 = (((ty + 1) as f32 * step_y).ceil() as u32).min(self.height).max(y0 + 1);
+                let y1 = (((ty + 1) as f32 * step_y).ceil() as u32)
+                    .min(self.height)
+                    .max(y0 + 1);
                 let mut acc = [0u64; 4];
                 let mut n = 0u64;
                 for y in y0..y1 {

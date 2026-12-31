@@ -23,7 +23,15 @@ pub fn eval_quad(p0: Point, p1: Point, p2: Point, t: f32) -> Point {
 }
 
 /// Flatten a cubic into line segments with adaptive subdivision (tolerance in px).
-pub fn flatten_cubic(p0: Point, p1: Point, p2: Point, p3: Point, tolerance: f32, out: &mut Vec<Point>, depth: u32) {
+pub fn flatten_cubic(
+    p0: Point,
+    p1: Point,
+    p2: Point,
+    p3: Point,
+    tolerance: f32,
+    out: &mut Vec<Point>,
+    depth: u32,
+) {
     if depth >= 16 {
         out.push(p3);
         return;

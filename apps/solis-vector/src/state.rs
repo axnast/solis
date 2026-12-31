@@ -125,7 +125,16 @@ impl Tool {
 
     /// True for tools that create a shape by dragging out a rectangle.
     pub fn is_drag_shape(self) -> bool {
-        matches!(self, Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Star | Tool::Line | Tool::Spiral | Tool::Arc)
+        matches!(
+            self,
+            Tool::Rect
+                | Tool::Ellipse
+                | Tool::Polygon
+                | Tool::Star
+                | Tool::Line
+                | Tool::Spiral
+                | Tool::Arc
+        )
     }
 
     /// True for tools that create a path by clicking points.
@@ -143,21 +152,43 @@ impl Tool {
 pub enum Gesture {
     None,
     /// Dragging out a live shape from `start` to `current`.
-    Shape { start: Point, current: Point },
+    Shape {
+        start: Point,
+        current: Point,
+    },
     /// Rubber-band marquee for selection.
-    Marquee { start: Point, current: Point },
+    Marquee {
+        start: Point,
+        current: Point,
+    },
     /// Moving the selection.
-    Move { last: Point },
+    Move {
+        last: Point,
+    },
     /// Freehand stroke being collected (pencil / brush).
-    Freehand { points: Vec<Point> },
+    Freehand {
+        points: Vec<Point>,
+    },
     /// Pen tool: clicked anchor points so far.
-    PenPath { points: Vec<Point>, current: Option<Point> },
+    PenPath {
+        points: Vec<Point>,
+        current: Option<Point>,
+    },
     /// Dragging a transform handle of the selection box.
-    Scale { pivot: Point, start: Point, handle: u8 },
+    Scale {
+        pivot: Point,
+        start: Point,
+        handle: u8,
+    },
     /// Rotating around the selection centre.
-    Rotate { center: Point, start_angle: f32 },
+    Rotate {
+        center: Point,
+        start_angle: f32,
+    },
     /// A polygon lasso for knife/mask use (currently unused by tools).
-    Lasso { points: Vec<Point> },
+    Lasso {
+        points: Vec<Point>,
+    },
 }
 
 impl Gesture {
@@ -330,7 +361,13 @@ pub fn now_ms() -> u64 {
 }
 
 /// Build a `LiveShape` from a drag rectangle for the shape tools.
-pub fn shape_from_drag(tool: Tool, start: Point, current: Point, prefs: &Prefs, constrain: bool) -> Option<LiveShape> {
+pub fn shape_from_drag(
+    tool: Tool,
+    start: Point,
+    current: Point,
+    prefs: &Prefs,
+    constrain: bool,
+) -> Option<LiveShape> {
     let mut end = current;
     if constrain {
         // Constrain to a square/circle for shapes, or 45° steps for lines.
@@ -349,7 +386,12 @@ pub fn shape_from_drag(tool: Tool, start: Point, current: Point, prefs: &Prefs, 
             h: r.h,
             corner: prefs.rect_corner,
         }),
-        Tool::Ellipse => Some(LiveShape::Ellipse { cx: c.x, cy: c.y, rx: r.w * 0.5, ry: r.h * 0.5 }),
+        Tool::Ellipse => Some(LiveShape::Ellipse {
+            cx: c.x,
+            cy: c.y,
+            rx: r.w * 0.5,
+            ry: r.h * 0.5,
+        }),
         Tool::Polygon => Some(LiveShape::Polygon {
             cx: c.x,
             cy: c.y,
@@ -365,7 +407,12 @@ pub fn shape_from_drag(tool: Tool, start: Point, current: Point, prefs: &Prefs, 
             points: prefs.star_points.max(3),
             rotation: 0.0,
         }),
-        Tool::Line => Some(LiveShape::Line { x0: start.x, y0: start.y, x1: end.x, y1: end.y }),
+        Tool::Line => Some(LiveShape::Line {
+            x0: start.x,
+            y0: start.y,
+            x1: end.x,
+            y1: end.y,
+        }),
         Tool::Spiral => Some(LiveShape::Spiral {
             cx: c.x,
             cy: c.y,
@@ -391,8 +438,16 @@ pub fn snap_point(doc: &Document, p: Point, prefs: &Prefs, zoom: f32) -> (Point,
     }
     let tol = prefs.snap_px / zoom.max(0.01);
     let ab = doc.artboard();
-    let mut xs = vec![ab.offset_x, ab.offset_x + ab.width, ab.offset_x + ab.width * 0.5];
-    let mut ys = vec![ab.offset_y, ab.offset_y + ab.height, ab.offset_y + ab.height * 0.5];
+    let mut xs = vec![
+        ab.offset_x,
+        ab.offset_x + ab.width,
+        ab.offset_x + ab.width * 0.5,
+    ];
+    let mut ys = vec![
+        ab.offset_y,
+        ab.offset_y + ab.height,
+        ab.offset_y + ab.height * 0.5,
+    ];
     xs.extend(doc.guides_x.iter().copied());
     ys.extend(doc.guides_y.iter().copied());
     let sx = crate::ops::snap(p.x, &xs, tol);
@@ -493,7 +548,11 @@ mod tests {
     #[test]
     fn prefs_roundtrip_through_settings() {
         let mut s = AppSettingsLite::default();
-        let p = Prefs { polygon_sides: 8, star_points: 7, ..Default::default() };
+        let p = Prefs {
+            polygon_sides: 8,
+            star_points: 7,
+            ..Default::default()
+        };
         p.write_into(&mut s);
         let back = Prefs::from_settings(&s);
         assert_eq!(back.polygon_sides, 8);
@@ -523,13 +582,34 @@ mod tests {
         let p = Prefs::default();
         let a = Point::new(10.0, 20.0);
         let b = Point::new(60.0, 80.0);
-        assert!(matches!(shape_from_drag(Tool::Rect, a, b, &p, false), Some(LiveShape::Rect { .. })));
-        assert!(matches!(shape_from_drag(Tool::Ellipse, a, b, &p, false), Some(LiveShape::Ellipse { .. })));
-        assert!(matches!(shape_from_drag(Tool::Polygon, a, b, &p, false), Some(LiveShape::Polygon { .. })));
-        assert!(matches!(shape_from_drag(Tool::Star, a, b, &p, false), Some(LiveShape::Star { .. })));
-        assert!(matches!(shape_from_drag(Tool::Line, a, b, &p, false), Some(LiveShape::Line { .. })));
-        assert!(matches!(shape_from_drag(Tool::Spiral, a, b, &p, false), Some(LiveShape::Spiral { .. })));
-        assert!(matches!(shape_from_drag(Tool::Arc, a, b, &p, false), Some(LiveShape::Arc { .. })));
+        assert!(matches!(
+            shape_from_drag(Tool::Rect, a, b, &p, false),
+            Some(LiveShape::Rect { .. })
+        ));
+        assert!(matches!(
+            shape_from_drag(Tool::Ellipse, a, b, &p, false),
+            Some(LiveShape::Ellipse { .. })
+        ));
+        assert!(matches!(
+            shape_from_drag(Tool::Polygon, a, b, &p, false),
+            Some(LiveShape::Polygon { .. })
+        ));
+        assert!(matches!(
+            shape_from_drag(Tool::Star, a, b, &p, false),
+            Some(LiveShape::Star { .. })
+        ));
+        assert!(matches!(
+            shape_from_drag(Tool::Line, a, b, &p, false),
+            Some(LiveShape::Line { .. })
+        ));
+        assert!(matches!(
+            shape_from_drag(Tool::Spiral, a, b, &p, false),
+            Some(LiveShape::Spiral { .. })
+        ));
+        assert!(matches!(
+            shape_from_drag(Tool::Arc, a, b, &p, false),
+            Some(LiveShape::Arc { .. })
+        ));
         assert!(shape_from_drag(Tool::Select, a, b, &p, false).is_none());
     }
 
@@ -546,11 +626,31 @@ mod tests {
 
     #[test]
     fn star_inner_radius_respects_ratio() {
-        let p = Prefs { star_inner: 0.5, star_points: 4, ..Default::default() };
-        match shape_from_drag(Tool::Star, Point::new(0.0, 0.0), Point::new(100.0, 100.0), &p, false) {
-            Some(LiveShape::Star { r_outer, r_inner, points, .. }) => {
+        let p = Prefs {
+            star_inner: 0.5,
+            star_points: 4,
+            ..Default::default()
+        };
+        match shape_from_drag(
+            Tool::Star,
+            Point::new(0.0, 0.0),
+            Point::new(100.0, 100.0),
+            &p,
+            false,
+        ) {
+            Some(LiveShape::Star {
+                r_outer,
+                r_inner,
+                points,
+                ..
+            }) => {
                 assert_eq!(points, 4);
-                assert!((r_inner / r_outer - 0.5).abs() < 1e-3, "{} {}", r_inner, r_outer);
+                assert!(
+                    (r_inner / r_outer - 0.5).abs() < 1e-3,
+                    "{} {}",
+                    r_inner,
+                    r_outer
+                );
             }
             other => panic!("expected star, got {other:?}"),
         }
@@ -568,7 +668,10 @@ mod tests {
     #[test]
     fn snap_point_ignores_when_disabled() {
         let doc = Document::new(100.0, 100.0);
-        let p = Prefs { snap_guides: false, ..Default::default() };
+        let p = Prefs {
+            snap_guides: false,
+            ..Default::default()
+        };
         let (snapped, hint) = snap_point(&doc, Point::new(99.0, 40.0), &p, 1.0);
         assert_eq!(snapped.x, 99.0);
         assert!(hint.is_none());

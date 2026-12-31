@@ -333,7 +333,12 @@ pub struct Catalog {
 
 impl Default for Catalog {
     fn default() -> Self {
-        Self { schema: 1, next_id: 1, photos: Vec::new(), path: None }
+        Self {
+            schema: 1,
+            next_id: 1,
+            photos: Vec::new(),
+            path: None,
+        }
     }
 }
 
@@ -382,11 +387,18 @@ impl Catalog {
         let mut hits: Vec<&Photo> = self.photos.iter().filter(|p| filter.matches(p)).collect();
         match order {
             SortOrder::ImportOrder => hits.sort_by_key(|p| p.imported_seq),
-            SortOrder::Name => hits.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
-            SortOrder::Rating => hits.sort_by(|a, b| b.rating.cmp(&a.rating).then(a.imported_seq.cmp(&b.imported_seq))),
-            SortOrder::CaptureDate => {
-                hits.sort_by(|a, b| a.meta.date_time.cmp(&b.meta.date_time).then(a.imported_seq.cmp(&b.imported_seq)))
-            }
+            SortOrder::Name => hits.sort_by_key(|a| a.name.to_lowercase()),
+            SortOrder::Rating => hits.sort_by(|a, b| {
+                b.rating
+                    .cmp(&a.rating)
+                    .then(a.imported_seq.cmp(&b.imported_seq))
+            }),
+            SortOrder::CaptureDate => hits.sort_by(|a, b| {
+                a.meta
+                    .date_time
+                    .cmp(&b.meta.date_time)
+                    .then(a.imported_seq.cmp(&b.imported_seq))
+            }),
         }
         hits.into_iter().map(|p| p.id).collect()
     }
@@ -415,8 +427,17 @@ impl Catalog {
             return None;
         }
         let id = self.alloc_id();
-        let seq = self.photos.iter().map(|p| p.imported_seq).max().unwrap_or(0) + 1;
-        let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let seq = self
+            .photos
+            .iter()
+            .map(|p| p.imported_seq)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let name = path
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
         let photo = Photo {
             id,
             path: path.to_path_buf(),
@@ -498,7 +519,9 @@ impl Catalog {
 
     /// Copy develop settings from one photo to others (Lightroom "Sync settings").
     pub fn sync_develop(&mut self, source: u64, targets: &[u64]) -> usize {
-        let Some(src) = self.get(source).map(|p| p.develop.clone()) else { return 0 };
+        let Some(src) = self.get(source).map(|p| p.develop.clone()) else {
+            return 0;
+        };
         let mut n = 0;
         for &id in targets {
             if id == source {
@@ -519,7 +542,13 @@ impl Catalog {
         copy.id = new_id;
         copy.virtual_copy = true;
         copy.master_id = Some(id);
-        copy.imported_seq = self.photos.iter().map(|p| p.imported_seq).max().unwrap_or(0) + 1;
+        copy.imported_seq = self
+            .photos
+            .iter()
+            .map(|p| p.imported_seq)
+            .max()
+            .unwrap_or(0)
+            + 1;
         self.photos.push(copy);
         Some(new_id)
     }
@@ -612,7 +641,12 @@ mod tests {
     use super::*;
 
     fn photo(id: u64, name: &str) -> Photo {
-        Photo { id, name: name.into(), path: PathBuf::from(format!("C:/shots/{name}")), ..Default::default() }
+        Photo {
+            id,
+            name: name.into(),
+            path: PathBuf::from(format!("C:/shots/{name}")),
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -640,7 +674,9 @@ mod tests {
         assert_eq!(c.len(), 2);
         assert_eq!(report.new_ids.len(), 2);
         // Importing again adds nothing.
-        let again = c.import_paths(vec![PathBuf::from("C:/shots/one.jpg")], |_| Ok(CaptureMeta::default()));
+        let again = c.import_paths(vec![PathBuf::from("C:/shots/one.jpg")], |_| {
+            Ok(CaptureMeta::default())
+        });
         assert_eq!(again.added, 0);
         assert_eq!(again.duplicates, 1);
     }
@@ -648,7 +684,10 @@ mod tests {
     #[test]
     fn import_failure_is_reported_not_fatal() {
         let mut c = Catalog::default();
-        let files = vec![PathBuf::from("C:/shots/bad.jpg"), PathBuf::from("C:/shots/good.jpg")];
+        let files = vec![
+            PathBuf::from("C:/shots/bad.jpg"),
+            PathBuf::from("C:/shots/good.jpg"),
+        ];
         let r = c.import_paths(files, |p| {
             if p.to_string_lossy().contains("bad") {
                 Err("unreadable".into())
@@ -666,7 +705,13 @@ mod tests {
     fn import_creates_unique_increasing_ids() {
         let mut c = Catalog::default();
         let ids: Vec<u64> = (0..5)
-            .filter_map(|i| c.import_file(&PathBuf::from(format!("C:/x/{i}.jpg")), CaptureMeta::default(), 10))
+            .filter_map(|i| {
+                c.import_file(
+                    &PathBuf::from(format!("C:/x/{i}.jpg")),
+                    CaptureMeta::default(),
+                    10,
+                )
+            })
             .collect();
         assert_eq!(ids, vec![1, 2, 3, 4, 5]);
         assert_eq!(c.next_id, 6);
@@ -675,27 +720,70 @@ mod tests {
     #[test]
     fn filters_combine_and_match() {
         let mut c = Catalog::default();
-        let a = c.import_file(&PathBuf::from("C:/x/a.jpg"), CaptureMeta::default(), 0).unwrap();
-        let b = c.import_file(&PathBuf::from("C:/x/b.png"), CaptureMeta::default(), 0).unwrap();
-        let cc = c.import_file(&PathBuf::from("C:/x/c.dng"), CaptureMeta { is_raw: true, ..Default::default() }, 0).unwrap();
+        let a = c
+            .import_file(&PathBuf::from("C:/x/a.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
+        let b = c
+            .import_file(&PathBuf::from("C:/x/b.png"), CaptureMeta::default(), 0)
+            .unwrap();
+        let cc = c
+            .import_file(
+                &PathBuf::from("C:/x/c.dng"),
+                CaptureMeta {
+                    is_raw: true,
+                    ..Default::default()
+                },
+                0,
+            )
+            .unwrap();
         c.set_rating(a, 5);
         c.set_rating(b, 2);
         c.get_mut(cc).unwrap().label = ColorLabel::Blue;
         c.get_mut(a).unwrap().flag = Flag::Pick;
 
-        let picked = c.query(&Filter { flag: Some(Flag::Pick), ..Default::default() }, SortOrder::ImportOrder);
+        let picked = c.query(
+            &Filter {
+                flag: Some(Flag::Pick),
+                ..Default::default()
+            },
+            SortOrder::ImportOrder,
+        );
         assert_eq!(picked, vec![a]);
 
-        let starred = c.query(&Filter { min_rating: 3, ..Default::default() }, SortOrder::ImportOrder);
+        let starred = c.query(
+            &Filter {
+                min_rating: 3,
+                ..Default::default()
+            },
+            SortOrder::ImportOrder,
+        );
         assert_eq!(starred, vec![a]);
 
-        let labels = c.query(&Filter { labels: vec![ColorLabel::Blue], ..Default::default() }, SortOrder::ImportOrder);
+        let labels = c.query(
+            &Filter {
+                labels: vec![ColorLabel::Blue],
+                ..Default::default()
+            },
+            SortOrder::ImportOrder,
+        );
         assert_eq!(labels, vec![cc]);
 
-        let raws = c.query(&Filter { raw_only: Some(true), ..Default::default() }, SortOrder::ImportOrder);
+        let raws = c.query(
+            &Filter {
+                raw_only: Some(true),
+                ..Default::default()
+            },
+            SortOrder::ImportOrder,
+        );
         assert_eq!(raws, vec![cc]);
 
-        let by_text = c.query(&Filter { text: "b.PNG".into(), ..Default::default() }, SortOrder::ImportOrder);
+        let by_text = c.query(
+            &Filter {
+                text: "b.PNG".into(),
+                ..Default::default()
+            },
+            SortOrder::ImportOrder,
+        );
         assert_eq!(by_text, vec![b]);
 
         assert_eq!(c.query(&Filter::default(), SortOrder::ImportOrder).len(), 3);
@@ -705,8 +793,12 @@ mod tests {
     #[test]
     fn sort_orders_differ() {
         let mut c = Catalog::default();
-        let a = c.import_file(&PathBuf::from("C:/x/zebra.jpg"), CaptureMeta::default(), 0).unwrap();
-        let b = c.import_file(&PathBuf::from("C:/x/alpha.jpg"), CaptureMeta::default(), 0).unwrap();
+        let a = c
+            .import_file(&PathBuf::from("C:/x/zebra.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
+        let b = c
+            .import_file(&PathBuf::from("C:/x/alpha.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
         c.set_rating(b, 5);
         let f = Filter::default();
         assert_eq!(c.query(&f, SortOrder::ImportOrder), vec![a, b]);
@@ -721,7 +813,10 @@ mod tests {
         assert!(!p.add_keyword("landscape"));
         assert!(p.add_keyword("Autumn"));
         assert!(!p.add_keyword("   "));
-        assert_eq!(p.keywords, vec!["Autumn".to_string(), "Landscape".to_string()]);
+        assert_eq!(
+            p.keywords,
+            vec!["Autumn".to_string(), "Landscape".to_string()]
+        );
         assert!(p.has_keyword("LANDSCAPE"));
         assert!(p.remove_keyword("landscape"));
         assert!(!p.has_keyword("Landscape"));
@@ -730,7 +825,17 @@ mod tests {
     #[test]
     fn serde_roundtrip_preserves_records() {
         let mut c = Catalog::default();
-        let id = c.import_file(&PathBuf::from("C:/x/r.jpg"), CaptureMeta { camera: Some("X-T5".into()), iso: Some(400), ..Default::default() }, 1234).unwrap();
+        let id = c
+            .import_file(
+                &PathBuf::from("C:/x/r.jpg"),
+                CaptureMeta {
+                    camera: Some("X-T5".into()),
+                    iso: Some(400),
+                    ..Default::default()
+                },
+                1234,
+            )
+            .unwrap();
         {
             let p = c.get_mut(id).unwrap();
             p.set_rating(4);
@@ -738,7 +843,12 @@ mod tests {
             p.flag = Flag::Pick;
             p.add_keyword("street");
             p.develop.exposure = 0.75;
-            p.develop.crop = crate::develop::Crop { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+            p.develop.crop = crate::develop::Crop {
+                x: 0.1,
+                y: 0.1,
+                w: 0.8,
+                h: 0.8,
+            };
         }
         let json = c.to_json().unwrap();
         let back = Catalog::from_json(&json).unwrap();
@@ -749,7 +859,15 @@ mod tests {
         assert_eq!(p.flag, Flag::Pick);
         assert_eq!(p.keywords, vec!["street".to_string()]);
         assert!((p.develop.exposure - 0.75).abs() < 1e-6);
-        assert_eq!(p.develop.crop, crate::develop::Crop { x: 0.1, y: 0.1, w: 0.8, h: 0.8 });
+        assert_eq!(
+            p.develop.crop,
+            crate::develop::Crop {
+                x: 0.1,
+                y: 0.1,
+                w: 0.8,
+                h: 0.8
+            }
+        );
         assert_eq!(p.meta.iso, Some(400));
         assert_eq!(back.next_id, c.next_id);
     }
@@ -763,7 +881,8 @@ mod tests {
 
         let mut c = Catalog::load_from(&path).unwrap();
         assert!(c.is_empty(), "missing catalog loads empty");
-        c.import_file(&PathBuf::from("C:/x/p.jpg"), CaptureMeta::default(), 99).unwrap();
+        c.import_file(&PathBuf::from("C:/x/p.jpg"), CaptureMeta::default(), 99)
+            .unwrap();
         c.save_to(&path).unwrap();
         assert!(path.exists());
 
@@ -776,11 +895,22 @@ mod tests {
     #[test]
     fn missing_files_are_marked_not_removed() {
         let mut c = Catalog::default();
-        let id = c.import_file(&PathBuf::from("C:/definitely/not/here.jpg"), CaptureMeta::default(), 0).unwrap();
+        let id = c
+            .import_file(
+                &PathBuf::from("C:/definitely/not/here.jpg"),
+                CaptureMeta::default(),
+                0,
+            )
+            .unwrap();
         let added = c.refresh_missing();
         assert_eq!(added, 1);
         assert!(c.get(id).unwrap().missing);
-        assert!(c.get(id).unwrap().path.to_string_lossy().ends_with("here.jpg"));
+        assert!(c
+            .get(id)
+            .unwrap()
+            .path
+            .to_string_lossy()
+            .ends_with("here.jpg"));
         // Second scan does not double-count.
         assert_eq!(c.refresh_missing(), 0);
     }
@@ -788,7 +918,9 @@ mod tests {
     #[test]
     fn virtual_copy_shares_path_but_not_settings() {
         let mut c = Catalog::default();
-        let id = c.import_file(&PathBuf::from("C:/x/master.jpg"), CaptureMeta::default(), 0).unwrap();
+        let id = c
+            .import_file(&PathBuf::from("C:/x/master.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
         c.get_mut(id).unwrap().develop.saturation = 40.0;
         let copy = c.create_virtual_copy(id).unwrap();
         assert_ne!(copy, id);
@@ -797,16 +929,28 @@ mod tests {
         assert_eq!(c.get(copy).unwrap().master_id, Some(id));
         c.get_mut(copy).unwrap().develop.saturation = -50.0;
         assert_eq!(c.get(id).unwrap().develop.saturation, 40.0);
-        let vcs = c.query(&Filter { virtual_copies: Some(true), ..Default::default() }, SortOrder::ImportOrder);
+        let vcs = c.query(
+            &Filter {
+                virtual_copies: Some(true),
+                ..Default::default()
+            },
+            SortOrder::ImportOrder,
+        );
         assert_eq!(vcs, vec![copy]);
     }
 
     #[test]
     fn sync_develop_copies_settings_to_targets() {
         let mut c = Catalog::default();
-        let a = c.import_file(&PathBuf::from("C:/x/a.jpg"), CaptureMeta::default(), 0).unwrap();
-        let b = c.import_file(&PathBuf::from("C:/x/b.jpg"), CaptureMeta::default(), 0).unwrap();
-        let d = c.import_file(&PathBuf::from("C:/x/d.jpg"), CaptureMeta::default(), 0).unwrap();
+        let a = c
+            .import_file(&PathBuf::from("C:/x/a.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
+        let b = c
+            .import_file(&PathBuf::from("C:/x/b.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
+        let d = c
+            .import_file(&PathBuf::from("C:/x/d.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
         c.get_mut(a).unwrap().develop.exposure = 2.0;
         c.get_mut(a).unwrap().develop.hsl.blue.saturation = 30.0;
         let n = c.sync_develop(a, &[b, d, a]);
@@ -818,7 +962,9 @@ mod tests {
     #[test]
     fn remove_many_keeps_catalog_consistent() {
         let mut c = Catalog::default();
-        let a = c.import_file(&PathBuf::from("C:/x/a.jpg"), CaptureMeta::default(), 0).unwrap();
+        let a = c
+            .import_file(&PathBuf::from("C:/x/a.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
         let copy = c.create_virtual_copy(a).unwrap();
         assert_eq!(c.remove_many(&[a]), 1);
         assert!(c.get(a).is_none());
@@ -843,12 +989,19 @@ mod tests {
     #[test]
     fn all_keywords_dedupes_across_photos() {
         let mut c = Catalog::default();
-        let a = c.import_file(&PathBuf::from("C:/x/a.jpg"), CaptureMeta::default(), 0).unwrap();
-        let b = c.import_file(&PathBuf::from("C:/x/b.jpg"), CaptureMeta::default(), 0).unwrap();
+        let a = c
+            .import_file(&PathBuf::from("C:/x/a.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
+        let b = c
+            .import_file(&PathBuf::from("C:/x/b.jpg"), CaptureMeta::default(), 0)
+            .unwrap();
         c.get_mut(a).unwrap().add_keyword("red");
         c.get_mut(b).unwrap().add_keyword("red");
         c.get_mut(b).unwrap().add_keyword("blue");
-        assert_eq!(c.all_keywords(), vec!["blue".to_string(), "red".to_string()]);
+        assert_eq!(
+            c.all_keywords(),
+            vec!["blue".to_string(), "red".to_string()]
+        );
     }
 
     #[test]

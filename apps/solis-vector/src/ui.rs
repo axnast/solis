@@ -2,10 +2,9 @@
 //! and the frame loop. Panels live in `panels.rs`, dialogs in `dialogs.rs`, and the
 //! central canvas + tool input in `canvas_ui.rs`.
 
-use crate::doc::{Document, FillStroke, LiveShape, PaintStyle, StrokePaint, TextObject, VectorObject};
+use crate::doc::{Document, FillStroke, LiveShape, VectorObject};
 use crate::state::{self, CanvasState, Prefs, Tool, DOC_EXT};
 use crate::{fileio, ops, text};
-use egui::Color32;
 use solis_color::Rgba8;
 use solis_geom::{Path, Point, Rect};
 use solis_ui::canvas::CanvasView;
@@ -287,16 +286,31 @@ impl VectorApp {
                 self.after_edit(&format!("Duplicated {n} object(s)"));
             }
             "obj.copy" => {
-                self.object_clipboard = self.host.doc.selection_objects().into_iter().cloned().collect();
+                self.object_clipboard = self
+                    .host
+                    .doc
+                    .selection_objects()
+                    .into_iter()
+                    .cloned()
+                    .collect();
                 if self.object_clipboard.is_empty() {
                     if let Some(o) = self.host.doc.active() {
                         self.object_clipboard = vec![o.clone()];
                     }
                 }
-                self.state.notify(format!("Copied {} object(s)", self.object_clipboard.len()), true);
+                self.state.notify(
+                    format!("Copied {} object(s)", self.object_clipboard.len()),
+                    true,
+                );
             }
             "obj.cut" => {
-                self.object_clipboard = self.host.doc.selection_objects().into_iter().cloned().collect();
+                self.object_clipboard = self
+                    .host
+                    .doc
+                    .selection_objects()
+                    .into_iter()
+                    .cloned()
+                    .collect();
                 self.checkpoint("Cut");
                 self.host.doc.remove_selected();
                 self.after_edit("Cut");
@@ -326,7 +340,8 @@ impl VectorApp {
                     let n = ops::paste_style(&mut self.host.doc, &s);
                     self.after_edit(&format!("Pasted style on {n} object(s)"));
                 } else {
-                    self.state.notify("Copy a style first (Object > Copy Style)", false);
+                    self.state
+                        .notify("Copy a style first (Object > Copy Style)", false);
                 }
             }
             "obj.copy.style" => {
@@ -367,7 +382,13 @@ impl VectorApp {
                 self.checkpoint("Outline Stroke");
                 let ids = self.host.doc.selected_ids();
                 let mut n = 0;
-                for o in self.host.doc.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
+                for o in self
+                    .host
+                    .doc
+                    .objects
+                    .iter_mut()
+                    .filter(|o| ids.contains(&o.id))
+                {
                     if ops::outline_stroke(o) {
                         n += 1;
                     }
@@ -382,7 +403,13 @@ impl VectorApp {
                 self.checkpoint("Expand Brush");
                 let ids = self.host.doc.selected_ids();
                 let mut n = 0;
-                for o in self.host.doc.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
+                for o in self
+                    .host
+                    .doc
+                    .objects
+                    .iter_mut()
+                    .filter(|o| ids.contains(&o.id))
+                {
                     if ops::expand_brush(o) {
                         n += 1;
                     }
@@ -397,7 +424,13 @@ impl VectorApp {
                 self.checkpoint("Expand Dashes");
                 let ids = self.host.doc.selected_ids();
                 let mut n = 0;
-                for o in self.host.doc.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
+                for o in self
+                    .host
+                    .doc
+                    .objects
+                    .iter_mut()
+                    .filter(|o| ids.contains(&o.id))
+                {
                     if ops::apply_dashes(o) {
                         n += 1;
                     }
@@ -412,7 +445,13 @@ impl VectorApp {
                 self.checkpoint("Release Live Shape");
                 let ids = self.host.doc.selected_ids();
                 let mut n = 0;
-                for o in self.host.doc.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
+                for o in self
+                    .host
+                    .doc
+                    .objects
+                    .iter_mut()
+                    .filter(|o| ids.contains(&o.id))
+                {
                     if ops::release_live_shape(o) {
                         n += 1;
                     }
@@ -432,14 +471,22 @@ impl VectorApp {
             "obj.rotate.cw" => {
                 self.checkpoint("Rotate 90 CW");
                 if let Some(b) = ops::selection_bounds(&self.host.doc) {
-                    ops::rotate_selection(&mut self.host.doc, b.center(), std::f32::consts::FRAC_PI_2);
+                    ops::rotate_selection(
+                        &mut self.host.doc,
+                        b.center(),
+                        std::f32::consts::FRAC_PI_2,
+                    );
                     self.after_edit("Rotated 90° clockwise");
                 }
             }
             "obj.rotate.ccw" => {
                 self.checkpoint("Rotate 90 CCW");
                 if let Some(b) = ops::selection_bounds(&self.host.doc) {
-                    ops::rotate_selection(&mut self.host.doc, b.center(), -std::f32::consts::FRAC_PI_2);
+                    ops::rotate_selection(
+                        &mut self.host.doc,
+                        b.center(),
+                        -std::f32::consts::FRAC_PI_2,
+                    );
                     self.after_edit("Rotated 90° counter-clockwise");
                 }
             }
@@ -549,7 +596,8 @@ impl VectorApp {
             ops::CombineResult::Ok => self.after_edit(&format!("{} applied", op.name())),
             ops::CombineResult::NotEnoughObjects => {
                 self.host.undo();
-                self.state.notify("Select at least two unlocked objects", false);
+                self.state
+                    .notify("Select at least two unlocked objects", false);
             }
         }
     }
@@ -589,7 +637,9 @@ impl VectorApp {
                     }
                 }
             }
-            let (Some(ti), Some(pi)) = (t, p) else { return false };
+            let (Some(ti), Some(pi)) = (t, p) else {
+                return false;
+            };
             return self.apply_text_on_path(ti, pi);
         };
         self.apply_text_on_path(ti, pi)
@@ -597,11 +647,13 @@ impl VectorApp {
 
     fn apply_text_on_path(&mut self, text_idx: usize, path_idx: usize) -> bool {
         let path = self.host.doc.objects[path_idx].world_path();
-        let Some(text) = self.host.doc.objects[text_idx].text.clone() else { return false };
+        let Some(text) = self.host.doc.objects[text_idx].text.clone() else {
+            return false;
+        };
         let fonts = self.fonts.clone();
-        let baked = fonts
-            .as_deref()
-            .and_then(|f| text::bake_on_path(f, &text.content, &text.style, &path, text.start_offset));
+        let baked = fonts.as_deref().and_then(|f| {
+            text::bake_on_path(f, &text.content, &text.style, &path, text.start_offset)
+        });
         if let Some(p) = &baked {
             self.host.doc.objects[text_idx].path = p.clone();
             self.host.doc.objects[text_idx].transform = solis_geom::Affine::IDENTITY;
@@ -626,11 +678,15 @@ impl VectorApp {
         self.host.path = None;
         self.state.fit_pending = true;
         self.state.proof = None;
-        self.state.notify(format!("New {w:.0}×{h:.0} artboard"), true);
+        self.state
+            .notify(format!("New {w:.0}×{h:.0} artboard"), true);
     }
 
     pub(crate) fn open_file(&mut self, path: &PathBuf) {
-        let ext = path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase());
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase());
         match ext.as_deref() {
             Some(e) if e == DOC_EXT => match fileio::read_file(path) {
                 Ok(doc) => {
@@ -640,7 +696,9 @@ impl VectorApp {
                     self.state.fit_pending = true;
                     self.after_edit(&format!(
                         "Opened {}",
-                        path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+                        path.file_name()
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_default()
                     ));
                 }
                 Err(e) => self.state.notify(format!("Open failed: {e}"), false),
@@ -705,7 +763,10 @@ impl VectorApp {
                 self.host.path = Some(path.clone());
                 self.host.dirty = false;
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                self.state.notify(format!("Saved {} ({} KB)", path.display(), size / 1024), true);
+                self.state.notify(
+                    format!("Saved {} ({} KB)", path.display(), size / 1024),
+                    true,
+                );
             }
             Err(e) => self.state.notify(format!("Save failed: {e}"), false),
         }
@@ -746,7 +807,10 @@ impl VectorApp {
         let svg = fileio::to_svg(&self.host.doc, self.prefs.show_artboard_bg);
         match std::fs::write(&path, svg.as_bytes()) {
             Ok(()) => {
-                self.state.notify(format!("Wrote {} ({} bytes)", path.display(), svg.len()), true);
+                self.state.notify(
+                    format!("Wrote {} ({} bytes)", path.display(), svg.len()),
+                    true,
+                );
                 self.dialog = Dialog::None;
             }
             Err(e) => self.state.notify(format!("SVG export failed: {e}"), false),
@@ -762,7 +826,10 @@ impl VectorApp {
         }
         match std::fs::write(&path, &bytes) {
             Ok(()) => {
-                self.state.notify(format!("Wrote {} ({} KB)", path.display(), bytes.len() / 1024), true);
+                self.state.notify(
+                    format!("Wrote {} ({} KB)", path.display(), bytes.len() / 1024),
+                    true,
+                );
                 self.dialog = Dialog::None;
             }
             Err(e) => self.state.notify(format!("PDF export failed: {e}"), false),
@@ -771,10 +838,20 @@ impl VectorApp {
 
     pub(crate) fn run_export_raster(&mut self, path: PathBuf, quality: u8, scale: f32) {
         let fonts = self.fonts.clone();
-        match fileio::write_raster(&path, &self.host.doc, fonts.as_deref(), &mut self.glyphs, scale, quality) {
+        match fileio::write_raster(
+            &path,
+            &self.host.doc,
+            fonts.as_deref(),
+            &mut self.glyphs,
+            scale,
+            quality,
+        ) {
             Ok(()) => {
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                self.state.notify(format!("Wrote {} ({} KB)", path.display(), size / 1024), true);
+                self.state.notify(
+                    format!("Wrote {} ({} KB)", path.display(), size / 1024),
+                    true,
+                );
                 self.dialog = Dialog::None;
             }
             Err(e) => self.state.notify(format!("Export failed: {e}"), false),
@@ -873,7 +950,10 @@ impl VectorApp {
                 if i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z) {
                     undo = true;
                 }
-                if i.consume_key(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::Z) {
+                if i.consume_key(
+                    egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
+                    egui::Key::Z,
+                ) {
                     redo = true;
                 }
                 if i.consume_key(egui::Modifiers::COMMAND, egui::Key::Y) {
@@ -888,13 +968,19 @@ impl VectorApp {
                 if i.consume_key(egui::Modifiers::COMMAND, egui::Key::A) {
                     select_all = true;
                 }
-                if i.consume_key(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::A) {
+                if i.consume_key(
+                    egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
+                    egui::Key::A,
+                ) {
                     deselect = true;
                 }
                 if i.consume_key(egui::Modifiers::COMMAND, egui::Key::G) {
                     group = true;
                 }
-                if i.consume_key(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::G) {
+                if i.consume_key(
+                    egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
+                    egui::Key::G,
+                ) {
                     ungroup = true;
                 }
             }
@@ -995,7 +1081,17 @@ impl VectorApp {
 
 /// Bytes used by a document for undo accounting.
 pub fn doc_bytes(doc: &Document) -> usize {
-    let paths: usize = doc.objects.iter().map(|o| o.path.subpaths.iter().map(|s| s.verbs.len() * 32 + 16).sum::<usize>()).sum();
+    let paths: usize = doc
+        .objects
+        .iter()
+        .map(|o| {
+            o.path
+                .subpaths
+                .iter()
+                .map(|s| s.verbs.len() * 32 + 16)
+                .sum::<usize>()
+        })
+        .sum();
     let text: usize = doc
         .objects
         .iter()
@@ -1016,13 +1112,16 @@ pub fn current_style(state: &CanvasState) -> FillStroke {
 }
 
 fn install_menus(shell: &mut AppShell) {
-    let custom = |label: &'static str, key: &str| MenuItem::new(label, ShellAction::Custom(key.to_string()));
+    let custom =
+        |label: &'static str, key: &str| MenuItem::new(label, ShellAction::Custom(key.to_string()));
 
     shell.add_menu(MenuSpec {
         title: "Object",
         items: vec![
             custom("Group", "obj.group").with_shortcut("Ctrl+G"),
-            custom("Ungroup", "obj.ungroup").with_shortcut("Ctrl+Shift+G").separator(),
+            custom("Ungroup", "obj.ungroup")
+                .with_shortcut("Ctrl+Shift+G")
+                .separator(),
             custom("Bring to Front", "obj.front"),
             custom("Send to Back", "obj.back").separator(),
             custom("Copy Style", "obj.copy.style"),
@@ -1048,7 +1147,9 @@ fn install_menus(shell: &mut AppShell) {
         title: "Select",
         items: vec![
             custom("All", "select.all").with_shortcut("Ctrl+A"),
-            custom("Deselect", "select.none").with_shortcut("Ctrl+Shift+A").separator(),
+            custom("Deselect", "select.none")
+                .with_shortcut("Ctrl+Shift+A")
+                .separator(),
             custom("Gradients…", "select.gradients"),
             custom("Brushes…", "select.brush"),
         ],
@@ -1062,7 +1163,9 @@ fn install_menus(shell: &mut AppShell) {
             custom("Star", "shape.star").with_shortcut("Shift+U"),
             custom("Line Segment", "shape.line").with_shortcut("\\"),
             custom("Arc", "shape.arc").with_shortcut("C"),
-            custom("Spiral", "shape.spiral").with_shortcut("Shift+S").separator(),
+            custom("Spiral", "shape.spiral")
+                .with_shortcut("Shift+S")
+                .separator(),
             custom("Pen", "tool.pen").with_shortcut("P"),
             custom("Pencil", "tool.pencil").with_shortcut("N"),
             custom("Paintbrush", "tool.brush").with_shortcut("B"),
@@ -1208,10 +1311,8 @@ impl VectorApp {
                 self.canvas.pan = egui::Vec2::ZERO;
             }
             ShellAction::Preferences => self.dialog = Dialog::Preferences,
-            ShellAction::Custom(key) => {
-                if !self.dispatch(&key, ctx) {
-                    self.shell.status = format!("Action '{key}' is not available in this build");
-                }
+            ShellAction::Custom(key) if !self.dispatch(&key, ctx) => {
+                self.shell.status = format!("Action '{key}' is not available in this build");
             }
             _ => {}
         }
@@ -1231,7 +1332,10 @@ mod tests {
     fn doc_bytes_grows_with_objects() {
         let mut d = Document::new(100.0, 100.0);
         let base = doc_bytes(&d);
-        d.insert(VectorObject::new(0, "x", Path::rect(Rect::new(0.0, 0.0, 10.0, 10.0))), true);
+        d.insert(
+            VectorObject::new(0, "x", Path::rect(Rect::new(0.0, 0.0, 10.0, 10.0))),
+            true,
+        );
         assert!(doc_bytes(&d) > base);
     }
 

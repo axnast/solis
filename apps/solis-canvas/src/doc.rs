@@ -93,7 +93,8 @@ impl Serialize for PixBuf {
 impl<'de> Deserialize<'de> for PixBuf {
     fn deserialize<D: Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
         let s = String::deserialize(de)?;
-        let (w, h, data) = decode_block(&s).ok_or_else(|| serde::de::Error::custom("invalid pixel block"))?;
+        let (w, h, data) =
+            decode_block(&s).ok_or_else(|| serde::de::Error::custom("invalid pixel block"))?;
         Ok(PixBuf::new(Surface::from_rgba(w, h, data)))
     }
 }
@@ -111,7 +112,9 @@ impl Serialize for MaskBuf {
 impl<'de> Deserialize<'de> for MaskBuf {
     fn deserialize<D: Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
         let s = String::deserialize(de)?;
-        let raw = base64::engine::general_purpose::STANDARD.decode(&s).map_err(serde::de::Error::custom)?;
+        let raw = base64::engine::general_purpose::STANDARD
+            .decode(&s)
+            .map_err(serde::de::Error::custom)?;
         if raw.len() < 8 {
             return Err(serde::de::Error::custom("mask too short"));
         }
@@ -271,7 +274,13 @@ impl Layer {
     /// Estimated retained memory of this layer (for undo accounting).
     pub fn bytes(&self) -> usize {
         let own = match &self.kind {
-            LayerKind::Raster(p) => Arc::strong_count(&p.0).lt(&2).then(|| p.bytes()).unwrap_or(0),
+            LayerKind::Raster(p) => {
+                if Arc::strong_count(&p.0).lt(&2) {
+                    p.bytes()
+                } else {
+                    0
+                }
+            }
             LayerKind::Text(t) => t.text.len() + t.style.family.len() + 128,
             LayerKind::Shape(s) => s.path.subpaths.len() * 96,
             _ => 256,
@@ -381,7 +390,9 @@ impl Document {
         }
         let idx = self.active_layer.min(self.layers.len() - 1);
         let l = self.layers.remove(idx);
-        self.active_layer = idx.saturating_sub(1).min(self.layers.len().saturating_sub(1));
+        self.active_layer = idx
+            .saturating_sub(1)
+            .min(self.layers.len().saturating_sub(1));
         Some(l)
     }
 
@@ -447,7 +458,11 @@ impl Document {
     }
 
     pub fn select_all(&mut self) {
-        self.selection = Some(MaskBuf(Arc::new(vec![255; (self.width * self.height) as usize]), self.width, self.height));
+        self.selection = Some(MaskBuf(
+            Arc::new(vec![255; (self.width * self.height) as usize]),
+            self.width,
+            self.height,
+        ));
     }
 
     pub fn deselect(&mut self) {
@@ -529,7 +544,12 @@ pub fn render_layer(
         LayerKind::Raster(p) => {
             let src = p.surface();
             let scaled = if (scale - 1.0).abs() > 1e-3 {
-                solis_image::ops::resize(src, ((src.width as f32 * scale).round() as u32).max(1), ((src.height as f32 * scale).round() as u32).max(1), solis_image::ops::Resample::Bilinear)
+                solis_image::ops::resize(
+                    src,
+                    ((src.width as f32 * scale).round() as u32).max(1),
+                    ((src.height as f32 * scale).round() as u32).max(1),
+                    solis_image::ops::Resample::Bilinear,
+                )
             } else {
                 src.clone()
             };
@@ -542,14 +562,21 @@ pub fn render_layer(
         LayerKind::Adjustment(adj) => {
             let mut src = adj.apply(dst, None);
             if src.width != dst.width || src.height != dst.height {
-                src = solis_image::ops::resize(&src, dst.width, dst.height, solis_image::ops::Resample::Bilinear);
+                src = solis_image::ops::resize(
+                    &src,
+                    dst.width,
+                    dst.height,
+                    solis_image::ops::Resample::Bilinear,
+                );
             }
             // Adjustment layers replace pixels; honour layer opacity and mask through blending.
             let mask = layer.mask.as_ref();
             for y in 0..dst.height {
                 for x in 0..dst.width {
                     let i = dst.index(x, y);
-                    let m = mask.map(|m| m.0[y as usize * m.1 as usize + x as usize] as f32 / 255.0).unwrap_or(1.0);
+                    let m = mask
+                        .map(|m| m.0[y as usize * m.1 as usize + x as usize] as f32 / 255.0)
+                        .unwrap_or(1.0);
                     if m <= 0.0 {
                         continue;
                     }
@@ -565,9 +592,16 @@ pub fn render_layer(
         }
         LayerKind::Text(t) => {
             if let Some(fonts) = fonts {
-                if let Some(src) = solis_text::render::render_text(fonts, cache, &t.text, &t.style, t.max_width) {
+                if let Some(src) =
+                    solis_text::render::render_text(fonts, cache, &t.text, &t.style, t.max_width)
+                {
                     let scaled = if (scale - 1.0).abs() > 1e-3 {
-                        solis_image::ops::resize(&src, ((src.width as f32 * scale).round() as u32).max(1), ((src.height as f32 * scale).round() as u32).max(1), solis_image::ops::Resample::Bilinear)
+                        solis_image::ops::resize(
+                            &src,
+                            ((src.width as f32 * scale).round() as u32).max(1),
+                            ((src.height as f32 * scale).round() as u32).max(1),
+                            solis_image::ops::Resample::Bilinear,
+                        )
                     } else {
                         src
                     };
@@ -596,7 +630,12 @@ pub fn render_layer(
                 solis_image::paint::stroke_path(&mut src, &path, stroke, style, 1.0);
             }
             let scaled = if (scale - 1.0).abs() > 1e-3 {
-                solis_image::ops::resize(&src, ((src.width as f32 * scale).round() as u32).max(1), ((src.height as f32 * scale).round() as u32).max(1), solis_image::ops::Resample::Bilinear)
+                solis_image::ops::resize(
+                    &src,
+                    ((src.width as f32 * scale).round() as u32).max(1),
+                    ((src.height as f32 * scale).round() as u32).max(1),
+                    solis_image::ops::Resample::Bilinear,
+                )
             } else {
                 src
             };
@@ -646,13 +685,21 @@ fn composite_with_mask(
             }
             let b = dst.get(dx as u32, dy as u32);
             let out = solis_color::composite(layer.blend, b.to_f32(), s.to_f32(), alpha);
-            dst.set(dx as u32, dy as u32, Rgba8::from_f32(out[0], out[1], out[2], out[3]));
+            dst.set(
+                dx as u32,
+                dy as u32,
+                Rgba8::from_f32(out[0], out[1], out[2], out[3]),
+            );
         }
     }
 }
 
 /// Convert the document to a PSD layer stack.
-pub fn to_psd_layers(doc: &Document, fonts: Option<&FontDatabase>, cache: &mut GlyphCache) -> Vec<solis_image::psd::PsdLayerData> {
+pub fn to_psd_layers(
+    doc: &Document,
+    fonts: Option<&FontDatabase>,
+    cache: &mut GlyphCache,
+) -> Vec<solis_image::psd::PsdLayerData> {
     let mut out = Vec::new();
     for l in &doc.layers {
         if !l.visible {
@@ -701,7 +748,8 @@ mod tests {
     fn composite_stacks_layers() {
         let mut d = Document::new(8, 8);
         d.layers.clear();
-        d.layers.push(Layer::solid(1, "Bottom", Rgba8::new(255, 0, 0, 255)));
+        d.layers
+            .push(Layer::solid(1, "Bottom", Rgba8::new(255, 0, 0, 255)));
         let mut top = Layer::solid(2, "Top", Rgba8::new(0, 0, 255, 255));
         top.opacity = 0.5;
         d.layers.push(top);
@@ -716,7 +764,8 @@ mod tests {
     fn adjustment_layer_applies_to_lower_layers() {
         let mut d = Document::new(4, 4);
         d.layers.clear();
-        d.layers.push(Layer::solid(1, "Grey", Rgba8::new(128, 128, 128, 255)));
+        d.layers
+            .push(Layer::solid(1, "Grey", Rgba8::new(128, 128, 128, 255)));
         let mut adj = Adjustments::default();
         adj.exposure = 1.0; // one stop brighter
         d.layers.push(Layer::adjustment(2, "Brighten", adj));
@@ -729,7 +778,8 @@ mod tests {
     fn hidden_layer_is_skipped() {
         let mut d = Document::new(4, 4);
         d.layers.clear();
-        d.layers.push(Layer::solid(1, "A", Rgba8::new(255, 255, 255, 255)));
+        d.layers
+            .push(Layer::solid(1, "A", Rgba8::new(255, 255, 255, 255)));
         let mut hidden = Layer::solid(2, "B", Rgba8::new(0, 0, 0, 255));
         hidden.visible = false;
         d.layers.push(hidden);

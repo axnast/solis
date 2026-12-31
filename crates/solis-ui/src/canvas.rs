@@ -41,7 +41,10 @@ impl CanvasView {
 
     /// Upload a surface to the GPU if its revision changed.
     pub fn sync(&mut self, ctx: &egui::Context, surface: &Surface, revision: u64) {
-        if self.texture.is_none() || self.uploaded_revision != revision || self.last_size != (surface.width, surface.height) {
+        if self.texture.is_none()
+            || self.uploaded_revision != revision
+            || self.last_size != (surface.width, surface.height)
+        {
             let image = egui::ColorImage::from_rgba_unmultiplied(
                 [surface.width as usize, surface.height as usize],
                 &surface.data,
@@ -71,7 +74,8 @@ impl CanvasView {
     /// Convert a screen point to document pixel coordinates.
     pub fn screen_to_doc(&self, screen: Pos2, viewport: Rect, doc_w: u32, doc_h: u32) -> Pos2 {
         let doc_center = viewport.center() + self.pan;
-        let top_left = doc_center - Vec2::new(doc_w as f32 * self.zoom, doc_h as f32 * self.zoom) * 0.5;
+        let top_left =
+            doc_center - Vec2::new(doc_w as f32 * self.zoom, doc_h as f32 * self.zoom) * 0.5;
         let local = (screen - top_left) / self.zoom;
         Pos2::new(local.x, local.y)
     }
@@ -79,8 +83,12 @@ impl CanvasView {
     /// Convert document pixel coordinates to a screen point.
     pub fn doc_to_screen(&self, doc: Pos2, viewport: Rect, doc_w: u32, doc_h: u32) -> Pos2 {
         let doc_center = viewport.center() + self.pan;
-        let top_left = doc_center - Vec2::new(doc_w as f32 * self.zoom, doc_h as f32 * self.zoom) * 0.5;
-        Pos2::new(top_left.x + doc.x * self.zoom, top_left.y + doc.y * self.zoom)
+        let top_left =
+            doc_center - Vec2::new(doc_w as f32 * self.zoom, doc_h as f32 * self.zoom) * 0.5;
+        Pos2::new(
+            top_left.x + doc.x * self.zoom,
+            top_left.y + doc.y * self.zoom,
+        )
     }
 
     /// Draw the canvas. Handles wheel zoom (Ctrl+wheel or plain wheel), middle/space drag pan.
@@ -167,7 +175,9 @@ impl CanvasView {
         );
 
         // Document-space pointer
-        let doc_ptr = response.hover_pos().map(|p| self.screen_to_doc(p, rect, surface.width, surface.height));
+        let doc_ptr = response
+            .hover_pos()
+            .map(|p| self.screen_to_doc(p, rect, surface.width, surface.height));
         self.last_rect = rect;
         (response, doc_ptr)
     }
@@ -179,8 +189,18 @@ impl CanvasView {
 
     /// Draw a document-space overlay (selection marquee, brush cursor, guides) using
     /// the canvas transform.
-    pub fn overlay<'a>(&'a self, painter: &'a egui::Painter, doc_w: u32, doc_h: u32) -> OverlayPainter<'a> {
-        OverlayPainter { canvas: self, painter, doc_w, doc_h }
+    pub fn overlay<'a>(
+        &'a self,
+        painter: &'a egui::Painter,
+        doc_w: u32,
+        doc_h: u32,
+    ) -> OverlayPainter<'a> {
+        OverlayPainter {
+            canvas: self,
+            painter,
+            doc_w,
+            doc_h,
+        }
     }
 }
 
@@ -194,7 +214,12 @@ pub struct OverlayPainter<'a> {
 
 impl OverlayPainter<'_> {
     pub fn to_screen(&self, x: f32, y: f32) -> Pos2 {
-        self.canvas.doc_to_screen(Pos2::new(x, y), self.canvas.last_rect, self.doc_w, self.doc_h)
+        self.canvas.doc_to_screen(
+            Pos2::new(x, y),
+            self.canvas.last_rect,
+            self.doc_w,
+            self.doc_h,
+        )
     }
 
     /// Dashed "marching ants" rectangle (selection marquee).
@@ -202,21 +227,39 @@ impl OverlayPainter<'_> {
         let a = self.to_screen(x, y);
         let b = self.to_screen(x + w, y + h);
         let rect = Rect::from_min_max(a, b);
-        self.painter.rect_stroke(rect, 0.0, egui::Stroke::new(1.0, Color32::WHITE), egui::StrokeKind::Inside);
-        self.painter.rect_stroke(rect, 0.0, egui::Stroke::new(1.0, Color32::from_black_alpha(160)), egui::StrokeKind::Outside);
+        self.painter.rect_stroke(
+            rect,
+            0.0,
+            egui::Stroke::new(1.0, Color32::WHITE),
+            egui::StrokeKind::Inside,
+        );
+        self.painter.rect_stroke(
+            rect,
+            0.0,
+            egui::Stroke::new(1.0, Color32::from_black_alpha(160)),
+            egui::StrokeKind::Outside,
+        );
     }
 
     /// Brush-size circle cursor.
     pub fn brush_circle(&self, x: f32, y: f32, radius_doc: f32, color: Color32) {
         let c = self.to_screen(x, y);
         let r = (radius_doc * self.canvas.zoom).clamp(1.0, 4000.0);
-        self.painter.circle_stroke(c, r, egui::Stroke::new(1.0, color));
-        self.painter.circle_stroke(c, r + 1.0, egui::Stroke::new(1.0, Color32::from_black_alpha(120)));
+        self.painter
+            .circle_stroke(c, r, egui::Stroke::new(1.0, color));
+        self.painter.circle_stroke(
+            c,
+            r + 1.0,
+            egui::Stroke::new(1.0, Color32::from_black_alpha(120)),
+        );
     }
 
     /// Straight line (gradient handle, guide).
     pub fn line(&self, x0: f32, y0: f32, x1: f32, y1: f32, color: Color32) {
-        self.painter.line_segment([self.to_screen(x0, y0), self.to_screen(x1, y1)], egui::Stroke::new(1.5, color));
+        self.painter.line_segment(
+            [self.to_screen(x0, y0), self.to_screen(x1, y1)],
+            egui::Stroke::new(1.5, color),
+        );
     }
 
     /// Small square handle at a document position.
@@ -224,7 +267,12 @@ impl OverlayPainter<'_> {
         let p = self.to_screen(x, y);
         let r = Rect::from_center_size(p, Vec2::splat(7.0));
         self.painter.rect_filled(r, 1.0, color);
-        self.painter.rect_stroke(r, 1.0, egui::Stroke::new(1.0, Color32::BLACK), egui::StrokeKind::Inside);
+        self.painter.rect_stroke(
+            r,
+            1.0,
+            egui::Stroke::new(1.0, Color32::BLACK),
+            egui::StrokeKind::Inside,
+        );
     }
 }
 

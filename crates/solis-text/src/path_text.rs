@@ -123,8 +123,20 @@ mod tests {
             units_per_em: 1000.0,
             size: 10.0,
             glyphs: vec![
-                crate::layout::PositionedGlyph { glyph_id: 1, x: 0.0, y: 0.0, advance: 10.0, cluster: 0 },
-                crate::layout::PositionedGlyph { glyph_id: 2, x: 10.0, y: 0.0, advance: 10.0, cluster: 1 },
+                crate::layout::PositionedGlyph {
+                    glyph_id: 1,
+                    x: 0.0,
+                    y: 0.0,
+                    advance: 10.0,
+                    cluster: 0,
+                },
+                crate::layout::PositionedGlyph {
+                    glyph_id: 2,
+                    x: 10.0,
+                    y: 0.0,
+                    advance: 10.0,
+                    cluster: 1,
+                },
             ],
             width: 20.0,
             height: 10.0,

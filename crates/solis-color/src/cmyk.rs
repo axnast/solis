@@ -79,11 +79,18 @@ mod tests {
         let p = CmykProfile::default();
         let cmyk = p.rgb_to_cmyk([0.0, 0.0, 0.0]);
         assert!(cmyk[3] > 0.85, "k={}", cmyk[3]);
-        assert!(cmyk[0] < 0.15 && cmyk[1] < 0.15 && cmyk[2] < 0.15, "{:?}", cmyk);
+        assert!(
+            cmyk[0] < 0.15 && cmyk[1] < 0.15 && cmyk[2] < 0.15,
+            "{:?}",
+            cmyk
+        );
     }
     #[test]
     fn ink_limit_respected() {
-        let p = CmykProfile { total_ink_limit: 240.0, black_generation: 0.8 };
+        let p = CmykProfile {
+            total_ink_limit: 240.0,
+            black_generation: 0.8,
+        };
         let cmyk = p.rgb_to_cmyk([0.1, 0.1, 0.12]);
         let total = (cmyk[0] + cmyk[1] + cmyk[2] + cmyk[3]) * 100.0;
         assert!(total <= 241.0, "total={total}");

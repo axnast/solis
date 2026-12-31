@@ -1,6 +1,6 @@
 //! Interactive tone-curve editor (RGB master + per-channel) with monotone cubic interpolation.
 
-use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui};
+use egui::{Color32, Pos2, Sense, Stroke, Ui};
 
 #[derive(Debug, Clone)]
 pub struct CurveEditor {
@@ -44,7 +44,8 @@ impl CurveEditor {
     /// Draw the editor. Returns true if the curve changed.
     pub fn ui(&mut self, ui: &mut Ui, height: f32) -> bool {
         let width = ui.available_width();
-        let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click_and_drag());
+        let (rect, resp) =
+            ui.allocate_exact_size(egui::vec2(width, height), Sense::click_and_drag());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 2.0, Color32::from_rgb(16, 17, 20));
 
@@ -53,8 +54,14 @@ impl CurveEditor {
             let t = i as f32 / 4.0;
             let x = rect.left() + rect.width() * t;
             let y = rect.bottom() - rect.height() * t;
-            painter.line_segment([Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())], Stroke::new(1.0, Color32::from_white_alpha(18)));
-            painter.line_segment([Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)], Stroke::new(1.0, Color32::from_white_alpha(18)));
+            painter.line_segment(
+                [Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())],
+                Stroke::new(1.0, Color32::from_white_alpha(18)),
+            );
+            painter.line_segment(
+                [Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)],
+                Stroke::new(1.0, Color32::from_white_alpha(18)),
+            );
         }
         // Identity reference
         painter.line_segment(
@@ -62,7 +69,12 @@ impl CurveEditor {
             Stroke::new(1.0, Color32::from_white_alpha(30)),
         );
 
-        let to_screen = |p: Pos2| Pos2::new(rect.left() + p.x * rect.width(), rect.bottom() - p.y * rect.height());
+        let to_screen = |p: Pos2| {
+            Pos2::new(
+                rect.left() + p.x * rect.width(),
+                rect.bottom() - p.y * rect.height(),
+            )
+        };
         let to_unit = |p: Pos2| {
             Pos2::new(
                 ((p.x - rect.left()) / rect.width()).clamp(0.0, 1.0),
@@ -98,8 +110,16 @@ impl CurveEditor {
                 }
                 if let Some(i) = self.selected {
                     if i < self.points.len() {
-                        let lo = if i == 0 { 0.0 } else { self.points[i - 1].x + 0.01 };
-                        let hi = if i == self.points.len() - 1 { 1.0 } else { self.points[i + 1].x - 0.01 };
+                        let lo = if i == 0 {
+                            0.0
+                        } else {
+                            self.points[i - 1].x + 0.01
+                        };
+                        let hi = if i == self.points.len() - 1 {
+                            1.0
+                        } else {
+                            self.points[i + 1].x - 0.01
+                        };
                         let x = if i == 0 {
                             0.0
                         } else if i == self.points.len() - 1 {
@@ -141,7 +161,12 @@ impl CurveEditor {
                 painter.circle_stroke(sp, 6.0, Stroke::new(1.0, Color32::WHITE));
             }
         }
-        painter.rect_stroke(rect, 2.0, Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            rect,
+            2.0,
+            Stroke::new(1.0, Color32::from_white_alpha(40)),
+            egui::StrokeKind::Inside,
+        );
         changed
     }
 
@@ -159,7 +184,11 @@ impl CurveEditor {
     }
 
     fn insert_point(&mut self, p: Pos2) -> usize {
-        let idx = self.points.iter().position(|q| q.x > p.x).unwrap_or(self.points.len());
+        let idx = self
+            .points
+            .iter()
+            .position(|q| q.x > p.x)
+            .unwrap_or(self.points.len());
         self.points.insert(idx, p);
         idx
     }
@@ -245,7 +274,11 @@ mod tests {
 
     #[test]
     fn curve_through_control_points() {
-        let pts = vec![Pos2::new(0.0, 0.0), Pos2::new(0.5, 0.8), Pos2::new(1.0, 1.0)];
+        let pts = vec![
+            Pos2::new(0.0, 0.0),
+            Pos2::new(0.5, 0.8),
+            Pos2::new(1.0, 1.0),
+        ];
         assert!((eval_monotone(&pts, 0.5) - 0.8).abs() < 1e-4);
         assert!((eval_monotone(&pts, 0.0) - 0.0).abs() < 1e-4);
         assert!((eval_monotone(&pts, 1.0) - 1.0).abs() < 1e-4);
@@ -254,7 +287,11 @@ mod tests {
     #[test]
     fn lut_is_monotonic_for_monotonic_points() {
         let c = CurveEditor {
-            points: vec![Pos2::new(0.0, 0.0), Pos2::new(0.4, 0.6), Pos2::new(1.0, 1.0)],
+            points: vec![
+                Pos2::new(0.0, 0.0),
+                Pos2::new(0.4, 0.6),
+                Pos2::new(1.0, 1.0),
+            ],
             channel: 0,
             selected: None,
         };

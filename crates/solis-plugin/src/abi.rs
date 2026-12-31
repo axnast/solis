@@ -22,7 +22,9 @@ impl std::fmt::Display for PluginError {
             PluginError::Manifest(s) => write!(f, "manifest error: {s}"),
             PluginError::Sandbox(s) => write!(f, "sandbox error: {s}"),
             PluginError::Trap(s) => write!(f, "plugin trapped: {s}"),
-            PluginError::FuelExhausted => write!(f, "plugin exceeded its instruction (fuel) budget"),
+            PluginError::FuelExhausted => {
+                write!(f, "plugin exceeded its instruction (fuel) budget")
+            }
             PluginError::MemoryLimit => write!(f, "plugin exceeded its memory budget"),
             PluginError::MissingExport(s) => write!(f, "plugin is missing required export `{s}`"),
             PluginError::CapabilityDenied(s) => write!(f, "capability denied: {s}"),
@@ -60,7 +62,9 @@ pub fn encode_params(params: &[f32]) -> Vec<u8> {
 /// Decode a little-endian f32 parameter block.
 pub fn decode_params(bytes: &[u8]) -> Vec<f32> {
     bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect()
 }

@@ -7,7 +7,7 @@
 use crate::app::{Dialog, Module, ViewMode};
 use crate::canvas_view::{aspect_preset, show_canvas};
 use crate::catalog::{ColorLabel, Filter, Flag, SortOrder};
-use crate::develop::{Crop, DevelopSettings, HSL_NAMES, CROP_ASPECTS};
+use crate::develop::{Crop, DevelopSettings, CROP_ASPECTS, HSL_NAMES};
 use crate::export::ExportFormat;
 use crate::library::format_bytes;
 use crate::presets::Preset;
@@ -17,7 +17,15 @@ use egui::{Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
 use solis_ui::widgets::{kv_row, labeled_slider};
 
 /// Develop panel sections, in display order.
-pub const SECTIONS: [&str; 7] = ["Light", "Tone curve", "Colour", "Detail", "Effects", "Geometry", "Presets"];
+pub const SECTIONS: [&str; 7] = [
+    "Light",
+    "Tone curve",
+    "Colour",
+    "Detail",
+    "Effects",
+    "Geometry",
+    "Presets",
+];
 
 // --------------------------------------------------------------------------- maths
 
@@ -84,11 +92,17 @@ fn draw_stars(painter: &egui::Painter, right_bottom: Pos2, rating: u8, max: u8) 
 pub fn toolbar(app: &mut DarkroomApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         // Module switch.
-        if ui.toggle_value(&mut (app.state.module == Module::Library), "Library").clicked() {
+        if ui
+            .toggle_value(&mut (app.state.module == Module::Library), "Library")
+            .clicked()
+        {
             app.state.module = Module::Library;
             app.state.grid_mode = true;
         }
-        if ui.toggle_value(&mut (app.state.module == Module::Develop), "Develop").clicked() {
+        if ui
+            .toggle_value(&mut (app.state.module == Module::Develop), "Develop")
+            .clicked()
+        {
             app.state.module = Module::Develop;
             app.state.grid_mode = false;
         }
@@ -97,17 +111,33 @@ pub fn toolbar(app: &mut DarkroomApp, ui: &mut Ui) {
 
         // Before / after.
         let mut ba = app.state.view_mode != ViewMode::After;
-        if ui.toggle_value(&mut ba, "Before/After").on_hover_text("Compare the developed proof with the original (\\ )").clicked() {
+        if ui
+            .toggle_value(&mut ba, "Before/After")
+            .on_hover_text("Compare the developed proof with the original (\\ )")
+            .clicked()
+        {
             app.state.view_mode = app.state.view_mode.toggle_before_after();
         }
         let mut split = app.state.view_mode == ViewMode::Split;
-        if ui.toggle_value(&mut split, "Split").on_hover_text("Original on the left, developed on the right").clicked() {
-            app.state.view_mode = if split { ViewMode::Split } else { ViewMode::After };
+        if ui
+            .toggle_value(&mut split, "Split")
+            .on_hover_text("Original on the left, developed on the right")
+            .clicked()
+        {
+            app.state.view_mode = if split {
+                ViewMode::Split
+            } else {
+                ViewMode::After
+            };
         }
 
         // Crop.
         let mut cropping = app.canvas.cropping;
-        if ui.toggle_value(&mut cropping, "Crop").on_hover_text("Crop & straighten overlay (C)").clicked() {
+        if ui
+            .toggle_value(&mut cropping, "Crop")
+            .on_hover_text("Crop & straighten overlay (C)")
+            .clicked()
+        {
             app.canvas.cropping = cropping;
             if cropping {
                 app.canvas.request_fit();
@@ -117,20 +147,41 @@ pub fn toolbar(app: &mut DarkroomApp, ui: &mut Ui) {
         ui.separator();
 
         // Zoom.
-        if ui.small_button("Fit").on_hover_text("Fit to window (Ctrl+0)").clicked() {
+        if ui
+            .small_button("Fit")
+            .on_hover_text("Fit to window (Ctrl+0)")
+            .clicked()
+        {
             app.canvas.request_fit();
         }
-        if ui.small_button("100%").on_hover_text("Actual size (Ctrl+1)").clicked() {
+        if ui
+            .small_button("100%")
+            .on_hover_text("Actual size (Ctrl+1)")
+            .clicked()
+        {
             app.canvas.zoom = 1.0;
             app.canvas.pan = Vec2::ZERO;
         }
-        if ui.small_button("−").on_hover_text("Zoom out (Ctrl+-)").clicked() {
+        if ui
+            .small_button("−")
+            .on_hover_text("Zoom out (Ctrl+-)")
+            .clicked()
+        {
             app.canvas.zoom = (app.canvas.zoom / 1.25).max(0.02);
         }
-        if ui.small_button("+").on_hover_text("Zoom in (Ctrl++)").clicked() {
+        if ui
+            .small_button("+")
+            .on_hover_text("Zoom in (Ctrl++)")
+            .clicked()
+        {
             app.canvas.zoom = (app.canvas.zoom * 1.25).min(32.0);
         }
-        ui.label(RichText::new(format!("{:.0}%", app.canvas.zoom * 100.0)).monospace().weak().size(11.0));
+        ui.label(
+            RichText::new(format!("{:.0}%", app.canvas.zoom * 100.0))
+                .monospace()
+                .weak()
+                .size(11.0),
+        );
 
         // Right-aligned: search + sort.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -139,7 +190,12 @@ pub fn toolbar(app: &mut DarkroomApp, ui: &mut Ui) {
                 .width(124.0)
                 .selected_text(sort.name())
                 .show_ui(ui, |ui| {
-                    for s in [SortOrder::ImportOrder, SortOrder::Name, SortOrder::Rating, SortOrder::CaptureDate] {
+                    for s in [
+                        SortOrder::ImportOrder,
+                        SortOrder::Name,
+                        SortOrder::Rating,
+                        SortOrder::CaptureDate,
+                    ] {
                         ui.selectable_value(&mut sort, s, s.name());
                     }
                 });
@@ -183,7 +239,11 @@ pub fn filmstrip(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
         return;
     }
 
-    let cols = if app.state.module == Module::Library { app.state.prefs.grid_columns } else { 1 };
+    let cols = if app.state.module == Module::Library {
+        app.state.prefs.grid_columns
+    } else {
+        1
+    };
     let avail = ui.available_width();
     let (cols, card_w, card_h) = grid_metrics(avail, cols);
     let ids = app.state.visible.clone();
@@ -211,10 +271,22 @@ fn filter_strip(app: &mut DarkroomApp, ui: &mut Ui) {
         let mut min = app.state.filter.min_rating;
         egui::ComboBox::from_id_salt("filter-rating")
             .width(52.0)
-            .selected_text(if min == 0 { "Any".to_string() } else { format!("{min}+") })
+            .selected_text(if min == 0 {
+                "Any".to_string()
+            } else {
+                format!("{min}+")
+            })
             .show_ui(ui, |ui| {
                 for v in 0..=5u8 {
-                    ui.selectable_value(&mut min, v, if v == 0 { "Any".to_string() } else { format!("{v}+") });
+                    ui.selectable_value(
+                        &mut min,
+                        v,
+                        if v == 0 {
+                            "Any".to_string()
+                        } else {
+                            format!("{v}+")
+                        },
+                    );
                 }
             });
         if min != app.state.filter.min_rating {
@@ -266,17 +338,26 @@ fn filter_strip(app: &mut DarkroomApp, ui: &mut Ui) {
 
     ui.horizontal_wrapped(|ui| {
         let mut vc = app.state.filter.virtual_copies == Some(true);
-        if ui.toggle_value(&mut vc, RichText::new("Virtual copies").size(11.0)).clicked() {
+        if ui
+            .toggle_value(&mut vc, RichText::new("Virtual copies").size(11.0))
+            .clicked()
+        {
             app.state.filter.virtual_copies = if vc { Some(true) } else { None };
             app.state.refresh_visible();
         }
         let mut raw = app.state.filter.raw_only == Some(true);
-        if ui.toggle_value(&mut raw, RichText::new("RAW only").size(11.0)).clicked() {
+        if ui
+            .toggle_value(&mut raw, RichText::new("RAW only").size(11.0))
+            .clicked()
+        {
             app.state.filter.raw_only = if raw { Some(true) } else { None };
             app.state.refresh_visible();
         }
         let mut missing = app.state.filter.missing_only;
-        if ui.toggle_value(&mut missing, RichText::new("Missing files").size(11.0)).clicked() {
+        if ui
+            .toggle_value(&mut missing, RichText::new("Missing files").size(11.0))
+            .clicked()
+        {
             app.state.filter.missing_only = missing;
             app.state.refresh_visible();
         }
@@ -290,7 +371,9 @@ fn filter_strip(app: &mut DarkroomApp, ui: &mut Ui) {
 /// One photo card. Selection semantics follow Lightroom: click = select only,
 /// Ctrl+click = toggle, Shift+click = range from the anchor.
 fn photo_card(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context, id: u64, size: Vec2) {
-    let Some(photo) = app.state.catalog.get(id) else { return };
+    let Some(photo) = app.state.catalog.get(id) else {
+        return;
+    };
     let name = photo.name.clone();
     let rating = photo.rating;
     let label_rgb = photo.label.rgb();
@@ -304,11 +387,18 @@ fn photo_card(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context, id: u64, 
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter_at(rect);
 
-    let bg = if is_selected { Color32::from_rgb(52, 64, 84) } else { Chrome::STRIPE };
+    let bg = if is_selected {
+        Color32::from_rgb(52, 64, 84)
+    } else {
+        Chrome::STRIPE
+    };
     painter.rect_filled(rect, 4.0, bg);
 
     // Thumbnail area.
-    let inner = Rect::from_min_max(rect.min + Vec2::new(4.0, 4.0), Pos2::new(rect.max.x - 4.0, rect.max.y - 22.0));
+    let inner = Rect::from_min_max(
+        rect.min + Vec2::new(4.0, 4.0),
+        Pos2::new(rect.max.x - 4.0, rect.max.y - 22.0),
+    );
     painter.rect_filled(inner, 2.0, Color32::from_rgb(18, 19, 22));
 
     let mut drawn = false;
@@ -317,7 +407,12 @@ fn photo_card(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context, id: u64, 
             if let Some(proof) = app.state.cache.peek(&key) {
                 let aspect = proof.surface.width as f32 / proof.surface.height.max(1) as f32;
                 let dst = letterbox(inner, aspect);
-                painter.image(tex, dst, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                painter.image(
+                    tex,
+                    dst,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
                 drawn = true;
                 if let Some(err) = &proof.error {
                     painter.text(
@@ -345,7 +440,11 @@ fn photo_card(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context, id: u64, 
     // Colour label swatch.
     if has_label {
         let r = Rect::from_min_size(inner.min + Vec2::new(3.0, 3.0), Vec2::splat(9.0));
-        painter.rect_filled(r, 2.0, Color32::from_rgb(label_rgb.0, label_rgb.1, label_rgb.2));
+        painter.rect_filled(
+            r,
+            2.0,
+            Color32::from_rgb(label_rgb.0, label_rgb.1, label_rgb.2),
+        );
     }
 
     // Footer: name + stars.
@@ -354,7 +453,11 @@ fn photo_card(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context, id: u64, 
         egui::Align2::LEFT_TOP,
         &name,
         egui::FontId::proportional(10.5),
-        if missing { Chrome::DANGER } else { Color32::from_white_alpha(215) },
+        if missing {
+            Chrome::DANGER
+        } else {
+            Color32::from_white_alpha(215)
+        },
     );
     if is_virtual {
         painter.text(
@@ -365,16 +468,24 @@ fn photo_card(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context, id: u64, 
             Chrome::ACCENT,
         );
     }
-    draw_stars(&painter, Pos2::new(rect.right() - 30.0, rect.bottom() - 10.0), rating, 5);
+    draw_stars(
+        &painter,
+        Pos2::new(rect.right() - 30.0, rect.bottom() - 10.0),
+        rating,
+        5,
+    );
 
     painter.rect_stroke(
         rect,
         4.0,
-        Stroke::new(if is_current { 2.0 } else { 1.0 }, if is_current {
-            Chrome::ACCENT
-        } else {
-            Color32::from_white_alpha(20)
-        }),
+        Stroke::new(
+            if is_current { 2.0 } else { 1.0 },
+            if is_current {
+                Chrome::ACCENT
+            } else {
+                Color32::from_white_alpha(20)
+            },
+        ),
         StrokeKind::Inside,
     );
 
@@ -389,7 +500,8 @@ fn photo_card(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context, id: u64, 
     }
 
     if resp.clicked() {
-        let (ctrl, shift) = ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl, i.modifiers.shift));
+        let (ctrl, shift) =
+            ctx.input(|i| (i.modifiers.command || i.modifiers.ctrl, i.modifiers.shift));
         if shift {
             app.state.extend_select(id);
             app.note_photo_change();
@@ -433,7 +545,11 @@ fn histogram(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
         return;
     }
     if app.state.cache.is_empty() {
-        ui.label(RichText::new("Histogram — the cache is empty").weak().size(11.0));
+        ui.label(
+            RichText::new("Histogram — the cache is empty")
+                .weak()
+                .size(11.0),
+        );
         return;
     }
     let Some((key, _settings)) = app.canvas_proof_request() else {
@@ -453,7 +569,11 @@ fn histogram(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
         });
     }
     if !ready {
-        ui.label(RichText::new("Histogram — waiting for proof…").weak().size(11.0));
+        ui.label(
+            RichText::new("Histogram — waiting for proof…")
+                .weak()
+                .size(11.0),
+        );
     }
     let _ = ctx;
 }
@@ -463,7 +583,9 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
         ui.label("Select a photo to inspect it.");
         return;
     };
-    let Some(photo) = app.state.catalog.get(id) else { return };
+    let Some(photo) = app.state.catalog.get(id) else {
+        return;
+    };
     let name = photo.name.clone();
     let path = photo.path.clone();
     let missing = photo.missing;
@@ -486,9 +608,18 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
 
     ui.add_space(6.0);
     ui.label(RichText::new(&name).strong());
-    ui.label(RichText::new(path.display().to_string()).weak().size(10.0).monospace());
+    ui.label(
+        RichText::new(path.display().to_string())
+            .weak()
+            .size(10.0)
+            .monospace(),
+    );
     if missing {
-        ui.label(RichText::new("⚠ file not found on disk").color(Chrome::DANGER).size(11.0));
+        ui.label(
+            RichText::new("⚠ file not found on disk")
+                .color(Chrome::DANGER)
+                .size(11.0),
+        );
     }
     ui.separator();
 
@@ -500,7 +631,11 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
         kv_row(ui, "Original", &format!("{} × {}", orig.0, orig.1));
         kv_row(ui, "Proof", &format!("{} × {}", proof.0, proof.1));
     } else if meta.width > 0 {
-        kv_row(ui, "Dimensions", &format!("{} × {}", meta.width, meta.height));
+        kv_row(
+            ui,
+            "Dimensions",
+            &format!("{} × {}", meta.width, meta.height),
+        );
     }
     if bytes > 0 {
         kv_row(ui, "File size", &format_bytes(bytes));
@@ -531,8 +666,12 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
         ui.label(RichText::new("Rating").weak().size(12.0));
         for i in 1..=5u8 {
             let filled = i <= rating;
-            let btn = egui::Button::new(RichText::new(if filled { "●" } else { "○" }).color(Chrome::STAR).size(15.0))
-                .frame(false);
+            let btn = egui::Button::new(
+                RichText::new(if filled { "●" } else { "○" })
+                    .color(Chrome::STAR)
+                    .size(15.0),
+            )
+            .frame(false);
             if ui.add(btn).on_hover_text(format!("{i} star(s)")).clicked() {
                 app.state.set_rating(i as i32);
             }
@@ -550,7 +689,8 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
         }
         let mut r = flag == Flag::Reject;
         if ui.toggle_value(&mut r, "Reject").clicked() {
-            app.state.set_flag(if r { Flag::Reject } else { Flag::None });
+            app.state
+                .set_flag(if r { Flag::Reject } else { Flag::None });
         }
     });
 
@@ -558,9 +698,17 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
         ui.label(RichText::new("Label").weak().size(12.0));
         for l in ColorLabel::ALL {
             let (r, g, b) = l.rgb();
-            let text = RichText::new(if l == ColorLabel::None { "None" } else { l.name() })
-                .size(11.0)
-                .color(if label == l { Color32::BLACK } else { Color32::from_rgb(r, g, b) });
+            let text = RichText::new(if l == ColorLabel::None {
+                "None"
+            } else {
+                l.name()
+            })
+            .size(11.0)
+            .color(if label == l {
+                Color32::BLACK
+            } else {
+                Color32::from_rgb(r, g, b)
+            });
             let btn = egui::Button::new(text).small().fill(if label == l {
                 Color32::from_rgb(r, g, b)
             } else {
@@ -579,7 +727,11 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
     } else {
         ui.horizontal_wrapped(|ui| {
             for kw in &keywords {
-                if ui.small_button(format!("{kw}  ×")).on_hover_text("Remove keyword").clicked() {
+                if ui
+                    .small_button(format!("{kw}  ×"))
+                    .on_hover_text("Remove keyword")
+                    .clicked()
+                {
                     app.state.remove_keyword(kw);
                 }
             }
@@ -611,10 +763,18 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
         .take(12)
         .collect();
     if !existing.is_empty() {
-        ui.label(RichText::new("Used elsewhere in the catalog").weak().size(10.0));
+        ui.label(
+            RichText::new("Used elsewhere in the catalog")
+                .weak()
+                .size(10.0),
+        );
         ui.horizontal_wrapped(|ui| {
             for kw in existing {
-                if ui.small_button(format!("+ {kw}")).on_hover_text("Add this keyword").clicked() {
+                if ui
+                    .small_button(format!("+ {kw}"))
+                    .on_hover_text("Add this keyword")
+                    .clicked()
+                {
                     app.state.add_keyword(&kw);
                 }
             }
@@ -641,203 +801,311 @@ fn develop_panel(app: &mut DarkroomApp, ui: &mut Ui) {
     let mut action: Option<Action> = None;
 
     ui.horizontal(|ui| {
-        if ui.small_button("Reset").on_hover_text("Reset all develop settings").clicked() {
+        if ui
+            .small_button("Reset")
+            .on_hover_text("Reset all develop settings")
+            .clicked()
+        {
             action = Some(Action::Reset);
         }
-        if ui.small_button("Copy").on_hover_text("Copy settings (Ctrl+Shift+C)").clicked() {
+        if ui
+            .small_button("Copy")
+            .on_hover_text("Copy settings (Ctrl+Shift+C)")
+            .clicked()
+        {
             action = Some(Action::Copy);
         }
-        if ui.small_button("Paste").on_hover_text("Paste settings (Ctrl+Shift+V)").clicked() {
+        if ui
+            .small_button("Paste")
+            .on_hover_text("Paste settings (Ctrl+Shift+V)")
+            .clicked()
+        {
             action = Some(Action::Paste);
         }
-        if ui.small_button("Sync").on_hover_text("Sync settings to the selection").clicked() {
+        if ui
+            .small_button("Sync")
+            .on_hover_text("Sync settings to the selection")
+            .clicked()
+        {
             action = Some(Action::Sync);
         }
     });
 
     ui.horizontal(|ui| {
         let chip = develop_chip_text(&d);
-        let color = if d.is_identity() { Chrome::TEXT_WEAK } else { Chrome::ACCENT };
+        let color = if d.is_identity() {
+            Chrome::TEXT_WEAK
+        } else {
+            Chrome::ACCENT
+        };
         ui.label(RichText::new(chip).size(10.5).color(color));
         if let Some(p) = app.state.current_photo() {
             ui.label(RichText::new(format!("· {}", p.name)).weak().size(10.5));
         }
     });
 
-    egui::CollapsingHeader::new(SECTIONS[0]).default_open(true).show(ui, |ui| {
-        dirty |= labeled_slider(ui, "Exposure", &mut d.exposure, -5.0..=5.0, 2, " EV");
-        dirty |= labeled_slider(ui, "Contrast", &mut d.contrast, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Highlights", &mut d.highlights, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Shadows", &mut d.shadows, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Whites", &mut d.whites, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Blacks", &mut d.blacks, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Temperature", &mut d.temperature, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Tint", &mut d.tint, -100.0..=100.0, 0, "");
-        ui.separator();
-        dirty |= labeled_slider(ui, "Vibrance", &mut d.vibrance, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Saturation", &mut d.saturation, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Clarity", &mut d.clarity, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Dehaze", &mut d.dehaze, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Hue", &mut d.hue, -180.0..=180.0, 0, "°");
-    });
-
-    egui::CollapsingHeader::new(SECTIONS[1]).default_open(false).show(ui, |ui| {
-        ui.label(RichText::new("Drag points; double-click to add or remove. Endpoints are fixed in x.").weak().size(10.0));
-        if app.curve_photo != app.state.current {
-            app.curve.points = d.tone_curve.iter().map(|p| Pos2::new(p[0], p[1])).collect();
-            if app.curve.points.len() < 2 {
-                app.curve.points = vec![Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)];
-            }
-            app.curve_photo = app.state.current;
-        }
-        if app.curve.ui(ui, 150.0) {
-            let mut pts: Vec<[f32; 2]> = app.curve.points.iter().map(|p| [p.x, p.y]).collect();
-            pts.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap_or(std::cmp::Ordering::Equal));
-            d.tone_curve = pts;
-            dirty = true;
-        }
-        if ui.small_button("Reset curve").clicked() {
-            app.curve.reset();
-            d.tone_curve = vec![[0.0, 0.0], [1.0, 1.0]];
-            dirty = true;
-        }
-    });
-
-    egui::CollapsingHeader::new(SECTIONS[2]).default_open(false).show(ui, |ui| {
-        ui.label(RichText::new("Split toning").strong().size(12.0));
-        dirty |= labeled_slider(ui, "Shadow hue", &mut d.split_toning.shadow_hue, 0.0..=360.0, 0, "°");
-        dirty |= labeled_slider(ui, "Shadow sat", &mut d.split_toning.shadow_saturation, 0.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Highlight hue", &mut d.split_toning.highlight_hue, 0.0..=360.0, 0, "°");
-        dirty |= labeled_slider(ui, "Highlight sat", &mut d.split_toning.highlight_saturation, 0.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Balance", &mut d.split_toning.balance, -100.0..=100.0, 0, "");
-
-        ui.separator();
-        ui.label(RichText::new("HSL / Colour").strong().size(12.0));
-        ui.horizontal_wrapped(|ui| {
-            for (i, name) in HSL_NAMES.iter().enumerate() {
-                let active = app.hsl_channel == i;
-                if ui.selectable_label(active, RichText::new(*name).size(11.0)).clicked() {
-                    app.hsl_channel = i;
-                }
-            }
+    egui::CollapsingHeader::new(SECTIONS[0])
+        .default_open(true)
+        .show(ui, |ui| {
+            dirty |= labeled_slider(ui, "Exposure", &mut d.exposure, -5.0..=5.0, 2, " EV");
+            dirty |= labeled_slider(ui, "Contrast", &mut d.contrast, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Highlights", &mut d.highlights, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Shadows", &mut d.shadows, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Whites", &mut d.whites, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Blacks", &mut d.blacks, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Temperature", &mut d.temperature, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Tint", &mut d.tint, -100.0..=100.0, 0, "");
+            ui.separator();
+            dirty |= labeled_slider(ui, "Vibrance", &mut d.vibrance, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Saturation", &mut d.saturation, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Clarity", &mut d.clarity, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Dehaze", &mut d.dehaze, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Hue", &mut d.hue, -180.0..=180.0, 0, "°");
         });
-        let idx = app.hsl_channel.min(7);
-        let band = &mut d.hsl.bands_mut()[idx];
-        dirty |= labeled_slider(ui, "Hue", &mut band.hue, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Saturation", &mut band.saturation, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Luminance", &mut band.luminance, -100.0..=100.0, 0, "");
-        if ui.small_button("Reset all HSL").clicked() {
-            d.hsl = Default::default();
-            dirty = true;
-        }
-    });
 
-    egui::CollapsingHeader::new(SECTIONS[3]).default_open(false).show(ui, |ui| {
-        ui.label(RichText::new("Sharpening").strong().size(12.0));
-        dirty |= labeled_slider(ui, "Amount", &mut d.sharpening.amount, 0.0..=150.0, 0, "");
-        dirty |= labeled_slider(ui, "Radius", &mut d.sharpening.radius, 0.5..=3.0, 2, " px");
-        dirty |= labeled_slider(ui, "Detail", &mut d.sharpening.detail, 0.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Masking", &mut d.sharpening.masking, 0.0..=100.0, 0, "");
-        ui.label(RichText::new("Detail and Masking are stored but not applied by the current engine.").weak().size(10.0));
-        ui.separator();
-        ui.label(RichText::new("Noise reduction").strong().size(12.0));
-        dirty |= labeled_slider(ui, "Luminance", &mut d.noise_reduction, 0.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Detail", &mut d.noise_detail, 0.0..=100.0, 0, "");
-        ui.label(RichText::new("Median filter based; not a learned denoiser.").weak().size(10.0));
-    });
-
-    egui::CollapsingHeader::new(SECTIONS[4]).default_open(false).show(ui, |ui| {
-        dirty |= labeled_slider(ui, "Vignette", &mut d.lens_vignette, -100.0..=100.0, 0, "");
-        dirty |= labeled_slider(ui, "Grain", &mut d.grain, 0.0..=100.0, 0, "");
-    });
-
-    egui::CollapsingHeader::new(SECTIONS[5]).default_open(false).show(ui, |ui| {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Aspect").weak().size(11.0));
-            for (i, (name, _)) in CROP_ASPECTS.iter().enumerate() {
-                if ui.selectable_label(app.state.crop_aspect == i, RichText::new(*name).size(11.0)).clicked() {
-                    app.state.crop_aspect = i;
-                    if let Some((w, h)) = app.current_image_dims() {
-                        if let Some(c) = aspect_preset(i, w, h) {
-                            d.crop = c;
-                            dirty = true;
-                        }
-                    }
+    egui::CollapsingHeader::new(SECTIONS[1])
+        .default_open(false)
+        .show(ui, |ui| {
+            ui.label(
+                RichText::new(
+                    "Drag points; double-click to add or remove. Endpoints are fixed in x.",
+                )
+                .weak()
+                .size(10.0),
+            );
+            if app.curve_photo != app.state.current {
+                app.curve.points = d.tone_curve.iter().map(|p| Pos2::new(p[0], p[1])).collect();
+                if app.curve.points.len() < 2 {
+                    app.curve.points = vec![Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)];
                 }
+                app.curve_photo = app.state.current;
             }
-        });
-        dirty |= labeled_slider(ui, "Straighten", &mut d.straighten, -45.0..=45.0, 1, "°");
-        ui.horizontal(|ui| {
-            if ui.small_button("Reset crop").clicked() {
-                d.crop = Crop::default();
-                d.straighten = 0.0;
+            if app.curve.ui(ui, 150.0) {
+                let mut pts: Vec<[f32; 2]> = app.curve.points.iter().map(|p| [p.x, p.y]).collect();
+                pts.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap_or(std::cmp::Ordering::Equal));
+                d.tone_curve = pts;
                 dirty = true;
             }
-            let label = if app.canvas.cropping { "Done cropping" } else { "Crop mode" };
-            if ui.small_button(label).clicked() {
-                app.canvas.cropping = !app.canvas.cropping;
-                app.canvas.request_fit();
+            if ui.small_button("Reset curve").clicked() {
+                app.curve.reset();
+                d.tone_curve = vec![[0.0, 0.0], [1.0, 1.0]];
+                dirty = true;
             }
         });
-        ui.label(
-            RichText::new(format!(
-                "Crop {:.0}% × {:.0}% at ({:.0}%, {:.0}%)",
-                d.crop.w * 100.0,
-                d.crop.h * 100.0,
-                d.crop.x * 100.0,
-                d.crop.y * 100.0
-            ))
-            .weak()
-            .size(10.0),
-        );
-    });
 
-    egui::CollapsingHeader::new(SECTIONS[6]).default_open(false).show(ui, |ui| {
-        let presets: Vec<Preset> = app
-            .state
-            .preset_store
-            .as_ref()
-            .map(|s| s.all())
-            .unwrap_or_else(crate::presets::builtin_presets);
-        for p in presets {
-            ui.horizontal(|ui| {
-                let label = RichText::new(&p.name).size(12.0);
-                let resp = ui.selectable_label(false, label).on_hover_text(format!(
-                    "{}\nClick to apply. Right-click for a partial merge.",
-                    p.description
-                ));
-                if resp.clicked() {
-                    action = Some(Action::Preset(p.clone()));
-                }
-                resp.context_menu(|ui| {
-                    if ui.button("Merge (only non-default fields)").clicked() {
-                        action = Some(Action::MergePreset(p.clone()));
-                        ui.close();
-                    }
-                    if !p.builtin && ui.button("Delete this user preset").clicked() {
-                        action = Some(Action::DeletePreset(p.name.clone()));
-                        ui.close();
-                    }
-                });
-                if !p.builtin {
-                    if ui.small_button("×").on_hover_text("Delete this user preset").clicked() {
-                        action = Some(Action::DeletePreset(p.name.clone()));
+    egui::CollapsingHeader::new(SECTIONS[2])
+        .default_open(false)
+        .show(ui, |ui| {
+            ui.label(RichText::new("Split toning").strong().size(12.0));
+            dirty |= labeled_slider(
+                ui,
+                "Shadow hue",
+                &mut d.split_toning.shadow_hue,
+                0.0..=360.0,
+                0,
+                "°",
+            );
+            dirty |= labeled_slider(
+                ui,
+                "Shadow sat",
+                &mut d.split_toning.shadow_saturation,
+                0.0..=100.0,
+                0,
+                "",
+            );
+            dirty |= labeled_slider(
+                ui,
+                "Highlight hue",
+                &mut d.split_toning.highlight_hue,
+                0.0..=360.0,
+                0,
+                "°",
+            );
+            dirty |= labeled_slider(
+                ui,
+                "Highlight sat",
+                &mut d.split_toning.highlight_saturation,
+                0.0..=100.0,
+                0,
+                "",
+            );
+            dirty |= labeled_slider(
+                ui,
+                "Balance",
+                &mut d.split_toning.balance,
+                -100.0..=100.0,
+                0,
+                "",
+            );
+
+            ui.separator();
+            ui.label(RichText::new("HSL / Colour").strong().size(12.0));
+            ui.horizontal_wrapped(|ui| {
+                for (i, name) in HSL_NAMES.iter().enumerate() {
+                    let active = app.hsl_channel == i;
+                    if ui
+                        .selectable_label(active, RichText::new(*name).size(11.0))
+                        .clicked()
+                    {
+                        app.hsl_channel = i;
                     }
                 }
             });
-        }
-        ui.separator();
-        ui.horizontal(|ui| {
-            if ui.small_button("Save as user preset…").clicked() {
-                app.state.dialog = Dialog::SavePreset;
-            }
-            if let Some(store) = &app.state.preset_store {
-                if let Some(err) = store.errors.first() {
-                    ui.label(RichText::new(err).color(Chrome::DANGER).size(10.0));
-                }
+            let idx = app.hsl_channel.min(7);
+            let band = &mut d.hsl.bands_mut()[idx];
+            dirty |= labeled_slider(ui, "Hue", &mut band.hue, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(
+                ui,
+                "Saturation",
+                &mut band.saturation,
+                -100.0..=100.0,
+                0,
+                "",
+            );
+            dirty |= labeled_slider(ui, "Luminance", &mut band.luminance, -100.0..=100.0, 0, "");
+            if ui.small_button("Reset all HSL").clicked() {
+                d.hsl = Default::default();
+                dirty = true;
             }
         });
-    });
+
+    egui::CollapsingHeader::new(SECTIONS[3])
+        .default_open(false)
+        .show(ui, |ui| {
+            ui.label(RichText::new("Sharpening").strong().size(12.0));
+            dirty |= labeled_slider(ui, "Amount", &mut d.sharpening.amount, 0.0..=150.0, 0, "");
+            dirty |= labeled_slider(ui, "Radius", &mut d.sharpening.radius, 0.5..=3.0, 2, " px");
+            dirty |= labeled_slider(ui, "Detail", &mut d.sharpening.detail, 0.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Masking", &mut d.sharpening.masking, 0.0..=100.0, 0, "");
+            ui.label(
+                RichText::new(
+                    "Detail and Masking are stored but not applied by the current engine.",
+                )
+                .weak()
+                .size(10.0),
+            );
+            ui.separator();
+            ui.label(RichText::new("Noise reduction").strong().size(12.0));
+            dirty |= labeled_slider(ui, "Luminance", &mut d.noise_reduction, 0.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Detail", &mut d.noise_detail, 0.0..=100.0, 0, "");
+            ui.label(
+                RichText::new("Median filter based; not a learned denoiser.")
+                    .weak()
+                    .size(10.0),
+            );
+        });
+
+    egui::CollapsingHeader::new(SECTIONS[4])
+        .default_open(false)
+        .show(ui, |ui| {
+            dirty |= labeled_slider(ui, "Vignette", &mut d.lens_vignette, -100.0..=100.0, 0, "");
+            dirty |= labeled_slider(ui, "Grain", &mut d.grain, 0.0..=100.0, 0, "");
+        });
+
+    egui::CollapsingHeader::new(SECTIONS[5])
+        .default_open(false)
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Aspect").weak().size(11.0));
+                for (i, (name, _)) in CROP_ASPECTS.iter().enumerate() {
+                    if ui
+                        .selectable_label(
+                            app.state.crop_aspect == i,
+                            RichText::new(*name).size(11.0),
+                        )
+                        .clicked()
+                    {
+                        app.state.crop_aspect = i;
+                        if let Some((w, h)) = app.current_image_dims() {
+                            if let Some(c) = aspect_preset(i, w, h) {
+                                d.crop = c;
+                                dirty = true;
+                            }
+                        }
+                    }
+                }
+            });
+            dirty |= labeled_slider(ui, "Straighten", &mut d.straighten, -45.0..=45.0, 1, "°");
+            ui.horizontal(|ui| {
+                if ui.small_button("Reset crop").clicked() {
+                    d.crop = Crop::default();
+                    d.straighten = 0.0;
+                    dirty = true;
+                }
+                let label = if app.canvas.cropping {
+                    "Done cropping"
+                } else {
+                    "Crop mode"
+                };
+                if ui.small_button(label).clicked() {
+                    app.canvas.cropping = !app.canvas.cropping;
+                    app.canvas.request_fit();
+                }
+            });
+            ui.label(
+                RichText::new(format!(
+                    "Crop {:.0}% × {:.0}% at ({:.0}%, {:.0}%)",
+                    d.crop.w * 100.0,
+                    d.crop.h * 100.0,
+                    d.crop.x * 100.0,
+                    d.crop.y * 100.0
+                ))
+                .weak()
+                .size(10.0),
+            );
+        });
+
+    egui::CollapsingHeader::new(SECTIONS[6])
+        .default_open(false)
+        .show(ui, |ui| {
+            let presets: Vec<Preset> = app
+                .state
+                .preset_store
+                .as_ref()
+                .map(|s| s.all())
+                .unwrap_or_else(crate::presets::builtin_presets);
+            for p in presets {
+                ui.horizontal(|ui| {
+                    let label = RichText::new(&p.name).size(12.0);
+                    let resp = ui.selectable_label(false, label).on_hover_text(format!(
+                        "{}\nClick to apply. Right-click for a partial merge.",
+                        p.description
+                    ));
+                    if resp.clicked() {
+                        action = Some(Action::Preset(p.clone()));
+                    }
+                    resp.context_menu(|ui| {
+                        if ui.button("Merge (only non-default fields)").clicked() {
+                            action = Some(Action::MergePreset(p.clone()));
+                            ui.close();
+                        }
+                        if !p.builtin && ui.button("Delete this user preset").clicked() {
+                            action = Some(Action::DeletePreset(p.name.clone()));
+                            ui.close();
+                        }
+                    });
+                    if !p.builtin
+                        && ui
+                            .small_button("×")
+                            .on_hover_text("Delete this user preset")
+                            .clicked()
+                    {
+                        action = Some(Action::DeletePreset(p.name.clone()));
+                    }
+                });
+            }
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui.small_button("Save as user preset…").clicked() {
+                    app.state.dialog = Dialog::SavePreset;
+                }
+                if let Some(store) = &app.state.preset_store {
+                    if let Some(err) = store.errors.first() {
+                        ui.label(RichText::new(err).color(Chrome::DANGER).size(10.0));
+                    }
+                }
+            });
+        });
 
     // Commit the edited blob back to the catalog.
     if dirty && d != before {
@@ -942,7 +1210,8 @@ pub fn centre(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
         let (rect, _resp) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         ui.painter().rect_filled(rect, 0.0, Chrome::CANVAS_BG);
         let msg = if app.state.catalog.is_empty() {
-            "No photos yet.\n\nCatalog ▸ Import folder… (Ctrl+I), or drop a folder onto the window.".to_string()
+            "No photos yet.\n\nCatalog ▸ Import folder… (Ctrl+I), or drop a folder onto the window."
+                .to_string()
         } else if missing_after && app.state.current.is_some() {
             let (w, h) = app.current_image_dims().unwrap_or((0, 0));
             format!(
@@ -953,7 +1222,8 @@ pub fn centre(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
                 app.state.prefs.preview.long_edge
             )
         } else {
-            "Select a photo in the filmstrip.\nThe proof is built on a background thread.".to_string()
+            "Select a photo in the filmstrip.\nThe proof is built on a background thread."
+                .to_string()
         };
         ui.painter().text(
             rect.center(),
@@ -965,7 +1235,11 @@ pub fn centre(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
         return;
     }
 
-    let crop = app.state.current_settings().map(|s| s.crop).unwrap_or_default();
+    let crop = app
+        .state
+        .current_settings()
+        .map(|s| s.crop)
+        .unwrap_or_default();
     let view = app.state.view_mode;
     let loading = tex_after.is_none() && tex_before.is_none();
     let (resp, out) = show_canvas(
@@ -1010,7 +1284,10 @@ fn crop_bar(app: &mut DarkroomApp, ui: &mut Ui) {
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Crop").strong().size(12.0));
         for (i, (name, _)) in CROP_ASPECTS.iter().enumerate() {
-            if ui.selectable_label(app.state.crop_aspect == i, RichText::new(*name).size(11.0)).clicked() {
+            if ui
+                .selectable_label(app.state.crop_aspect == i, RichText::new(*name).size(11.0))
+                .clicked()
+            {
                 app.state.crop_aspect = i;
                 if let Some((w, h)) = app.current_image_dims() {
                     if let Some(c) = aspect_preset(i, w, h) {
@@ -1020,7 +1297,11 @@ fn crop_bar(app: &mut DarkroomApp, ui: &mut Ui) {
             }
         }
         ui.separator();
-        let mut straighten = app.state.current_settings().map(|s| s.straighten).unwrap_or(0.0);
+        let mut straighten = app
+            .state
+            .current_settings()
+            .map(|s| s.straighten)
+            .unwrap_or(0.0);
         if labeled_slider(ui, "Straighten", &mut straighten, -45.0..=45.0, 1, "°") {
             app.state.edit_develop(|s| s.straighten = straighten);
         }
@@ -1036,8 +1317,16 @@ fn crop_bar(app: &mut DarkroomApp, ui: &mut Ui) {
             app.canvas.cropping = false;
             app.canvas.request_fit();
         }
-        if let Some((shots, _)) = app.state.canvas_key(ProofKind::Standard).map(|k| (k.max_dim, ())) {
-            ui.label(RichText::new(format!("proof ≤ {shots} px")).weak().size(10.0));
+        if let Some((shots, _)) = app
+            .state
+            .canvas_key(ProofKind::Standard)
+            .map(|k| (k.max_dim, ()))
+        {
+            ui.label(
+                RichText::new(format!("proof ≤ {shots} px"))
+                    .weak()
+                    .size(10.0),
+            );
         }
     });
     ui.separator();
@@ -1074,7 +1363,10 @@ mod tests {
         // A narrow panel cannot fit four 96px cards, so columns drop.
         let (cols_narrow, w_narrow, _) = grid_metrics(300.0, 4);
         assert!(cols_narrow < 4, "expected fewer columns, got {cols_narrow}");
-        assert!(w_narrow >= 96.0 - 1.0, "cards must stay usable, got {w_narrow}");
+        assert!(
+            w_narrow >= 96.0 - 1.0,
+            "cards must stay usable, got {w_narrow}"
+        );
         assert!(w_narrow <= 300.0);
     }
 
@@ -1100,9 +1392,21 @@ mod tests {
         assert_eq!(flag_filter_text(None), "Any flag");
         assert_eq!(flag_filter_text(Some(Flag::Pick)), "Picks");
         assert_eq!(develop_chip_text(&DevelopSettings::default()), "Unedited");
-        let edited = DevelopSettings { exposure: 1.0, ..Default::default() };
+        let edited = DevelopSettings {
+            exposure: 1.0,
+            ..Default::default()
+        };
         assert_eq!(develop_chip_text(&edited), "Edited");
-        let cropped = DevelopSettings { exposure: 1.0, crop: Crop { x: 0.1, y: 0.1, w: 0.5, h: 0.5 }, ..Default::default() };
+        let cropped = DevelopSettings {
+            exposure: 1.0,
+            crop: Crop {
+                x: 0.1,
+                y: 0.1,
+                w: 0.5,
+                h: 0.5,
+            },
+            ..Default::default()
+        };
         assert!(develop_chip_text(&cropped).contains("cropped"));
     }
 
@@ -1113,7 +1417,11 @@ mod tests {
         let mut state = crate::app::DarkroomState::new(Default::default());
         let id = state
             .catalog
-            .import_file(std::path::Path::new("C:/shots/seven.jpg"), Default::default(), 0)
+            .import_file(
+                std::path::Path::new("C:/shots/seven.jpg"),
+                Default::default(),
+                0,
+            )
             .unwrap();
         state.refresh_visible();
         let k = state.thumb_key(id).unwrap();

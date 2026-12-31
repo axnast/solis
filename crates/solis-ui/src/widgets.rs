@@ -1,9 +1,16 @@
 //! Small reusable widgets: labeled slider, section header, tool button, tag chip.
 
-use egui::{Color32, RichText, Response, Ui};
+use egui::{Color32, Response, RichText, Ui};
 
 /// A compact labeled slider with a numeric readout. Returns true if changed.
-pub fn labeled_slider(ui: &mut Ui, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>, decimals: usize, suffix: &str) -> bool {
+pub fn labeled_slider(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    decimals: usize,
+    suffix: &str,
+) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.label(RichText::new(label).size(12.0));
@@ -28,17 +35,24 @@ pub fn section(ui: &mut Ui, title: &str) {
 /// A selectable tool button with a glyph and tooltip.
 pub fn tool_button(ui: &mut Ui, glyph: &str, tooltip: &str, selected: bool) -> Response {
     let text = RichText::new(glyph).size(16.0);
-    let button = egui::Button::new(text).selected(selected).min_size(egui::vec2(32.0, 28.0));
+    let button = egui::Button::new(text)
+        .selected(selected)
+        .min_size(egui::vec2(32.0, 28.0));
     ui.add(button).on_hover_text(tooltip)
 }
 
 /// A small colored tag chip.
 pub fn chip(ui: &mut Ui, text: &str, color: Color32) {
-    let galley = ui.painter().layout_no_wrap(text.to_string(), egui::FontId::proportional(11.0), Color32::WHITE);
+    let galley = ui.painter().layout_no_wrap(
+        text.to_string(),
+        egui::FontId::proportional(11.0),
+        Color32::WHITE,
+    );
     let size = galley.size() + egui::vec2(12.0, 4.0);
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     ui.painter().rect_filled(rect, 8.0, color);
-    ui.painter().galley(rect.min + egui::vec2(6.0, 2.0), galley, Color32::WHITE);
+    ui.painter()
+        .galley(rect.min + egui::vec2(6.0, 2.0), galley, Color32::WHITE);
 }
 
 /// A "not implemented in this build" notice for features that are documented but absent.
@@ -76,10 +90,19 @@ pub fn alpha_swatch(ui: &mut Ui, size: egui::Vec2, color: Color32) -> Response {
                 Color32::from_rgb(70, 70, 74)
             };
             let min = rect.min + egui::vec2(c as f32 * cell, r as f32 * cell);
-            painter.rect_filled(egui::Rect::from_min_size(min, egui::vec2(cell, cell)).intersect(rect), 0.0, col);
+            painter.rect_filled(
+                egui::Rect::from_min_size(min, egui::vec2(cell, cell)).intersect(rect),
+                0.0,
+                col,
+            );
         }
     }
     painter.rect_filled(rect, 2.0, color);
-    painter.rect_stroke(rect, 2.0, egui::Stroke::new(1.0, Color32::from_white_alpha(50)), egui::StrokeKind::Inside);
+    painter.rect_stroke(
+        rect,
+        2.0,
+        egui::Stroke::new(1.0, Color32::from_white_alpha(50)),
+        egui::StrokeKind::Inside,
+    );
     resp
 }

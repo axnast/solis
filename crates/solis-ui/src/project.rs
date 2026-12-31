@@ -12,7 +12,10 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 /// A document plus everything needed to persist, undo and recover it.
@@ -83,7 +86,10 @@ where
 
     pub fn document_name(&self, ext: &str) -> String {
         match &self.path {
-            Some(p) => p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| format!("Untitled.{ext}")),
+            Some(p) => p
+                .file_name()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| format!("Untitled.{ext}")),
             None => format!("Untitled.{ext}"),
         }
     }
@@ -187,7 +193,9 @@ pub fn pick_open(title: &str, filters: &[(&str, &[&str])]) -> Option<PathBuf> {
 
 /// Open a native "save file" dialog.
 pub fn pick_save(title: &str, default_name: &str, filters: &[(&str, &[&str])]) -> Option<PathBuf> {
-    let mut d = rfd::FileDialog::new().set_title(title).set_file_name(default_name);
+    let mut d = rfd::FileDialog::new()
+        .set_title(title)
+        .set_file_name(default_name);
     for (name, exts) in filters {
         d = d.add_filter(*name, exts);
     }
@@ -221,7 +229,11 @@ impl<T: Send + 'static> BackgroundJob<T> {
         });
         // Forward progress updates from the shared token on demand.
         let _ = tx;
-        Self { rx, label: label.to_string(), progress }
+        Self {
+            rx,
+            label: label.to_string(),
+            progress,
+        }
     }
 
     pub fn poll(&self) -> Option<Result<T, String>> {

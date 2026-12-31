@@ -80,7 +80,11 @@ pub struct SubPath {
 
 impl SubPath {
     pub fn start(p: Point) -> Self {
-        Self { origin: p, verbs: vec![], closed: false }
+        Self {
+            origin: p,
+            verbs: vec![],
+            closed: false,
+        }
     }
     pub fn current(&self) -> Point {
         self.verbs.last().map(|v| v.p3()).unwrap_or(self.origin)
@@ -134,7 +138,10 @@ impl Path {
         sp.line_to(Point::new(r.max_x(), r.max_y()));
         sp.line_to(Point::new(r.x, r.max_y()));
         sp.close();
-        Self { subpaths: vec![sp], fill_rule: FillRule::NonZero }
+        Self {
+            subpaths: vec![sp],
+            fill_rule: FillRule::NonZero,
+        }
     }
 
     pub fn ellipse(center: Point, rx: f32, ry: f32) -> Self {
@@ -172,7 +179,10 @@ impl Path {
             closed: true,
         };
         sp.close();
-        Self { subpaths: vec![sp], fill_rule: FillRule::NonZero }
+        Self {
+            subpaths: vec![sp],
+            fill_rule: FillRule::NonZero,
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -201,7 +211,15 @@ impl Path {
             let mut poly = Vec::with_capacity(sp.verbs.len() * 8 + 2);
             poly.push(sp.origin);
             for v in &sp.verbs {
-                crate::bezier::flatten_cubic(v.p0(), v.p1(), v.p2(), v.p3(), tolerance, &mut poly, 0);
+                crate::bezier::flatten_cubic(
+                    v.p0(),
+                    v.p1(),
+                    v.p2(),
+                    v.p3(),
+                    tolerance,
+                    &mut poly,
+                    0,
+                );
             }
             if sp.closed {
                 if let (Some(f), Some(l)) = (poly.first().copied(), poly.last().copied()) {

@@ -42,7 +42,13 @@ impl GlyphCache {
     }
 
     /// Rasterize a glyph, using the cache when possible.
-    pub fn get(&mut self, font_data: &Arc<Vec<u8>>, face_index: u32, glyph_id: u16, size: f32) -> Option<Arc<GlyphMask>> {
+    pub fn get(
+        &mut self,
+        font_data: &Arc<Vec<u8>>,
+        face_index: u32,
+        glyph_id: u16,
+        size: f32,
+    ) -> Option<Arc<GlyphMask>> {
         let font_hash = hash_bytes(font_data);
         let size_q = (size * 4.0).round().max(1.0) as u32;
         let key = (font_hash ^ face_index as u64, glyph_id, size_q);
@@ -72,7 +78,12 @@ impl GlyphCache {
         });
         if self.entries.len() >= self.max_entries {
             // Cheap eviction: clear half the cache (bounded memory, no bookkeeping).
-            let to_remove: Vec<_> = self.entries.keys().take(self.max_entries / 2).copied().collect();
+            let to_remove: Vec<_> = self
+                .entries
+                .keys()
+                .take(self.max_entries / 2)
+                .copied()
+                .collect();
             for k in to_remove {
                 self.entries.remove(&k);
             }
@@ -95,7 +106,12 @@ fn hash_bytes(data: &[u8]) -> u64 {
 }
 
 /// Rasterize a glyph's outline directly to an alpha mask without caching.
-pub fn rasterize_glyph(font_data: &[u8], face_index: u32, glyph_id: u16, size: f32) -> Option<GlyphMask> {
+pub fn rasterize_glyph(
+    font_data: &[u8],
+    face_index: u32,
+    glyph_id: u16,
+    size: f32,
+) -> Option<GlyphMask> {
     let font = FontRef::try_from_slice_and_index(font_data, face_index).ok()?;
     let glyph: Glyph = ab_glyph::GlyphId(glyph_id).with_scale(PxScale::from(size));
     let outlined = font.outline_glyph(glyph)?;

@@ -3,8 +3,8 @@
 
 use crate::app::Dialog;
 use crate::export::{render_filename, ExportFormat, ExportSettings};
-use crate::panels::export_formats;
 use crate::library::format_bytes;
+use crate::panels::export_formats;
 use crate::preview::PreviewBudget;
 use crate::ui::{Chrome, DarkroomApp};
 use egui::{RichText, Ui};
@@ -33,7 +33,11 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
         .and_then(|id| app.state.catalog.get(*id))
         .map(|p| crate::export::source_stem(&p.path))
         .unwrap_or_else(|| "photo".to_string());
-    let first_rating = ids.first().and_then(|id| app.state.catalog.get(*id)).map(|p| p.rating).unwrap_or(0);
+    let first_rating = ids
+        .first()
+        .and_then(|id| app.state.catalog.get(*id))
+        .map(|p| p.rating)
+        .unwrap_or(0);
 
     egui::Window::new("Export")
         .open(&mut open)
@@ -45,8 +49,16 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
 
             ui.label(RichText::new("Photos").strong());
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut app.state.export_selection_only, true, format!("Selected ({selected_count})"));
-                ui.selectable_value(&mut app.state.export_selection_only, false, format!("All visible ({visible_count})"));
+                ui.selectable_value(
+                    &mut app.state.export_selection_only,
+                    true,
+                    format!("Selected ({selected_count})"),
+                );
+                ui.selectable_value(
+                    &mut app.state.export_selection_only,
+                    false,
+                    format!("All visible ({visible_count})"),
+                );
             });
             ui.separator();
 
@@ -59,7 +71,11 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
             if opts.format == ExportFormat::Jpeg {
                 ui.add(egui::Slider::new(&mut opts.quality, 1..=100).text("JPEG quality"));
             } else {
-                ui.label(RichText::new("Lossless output — quality setting is ignored.").weak().size(11.0));
+                ui.label(
+                    RichText::new("Lossless output — quality setting is ignored.")
+                        .weak()
+                        .size(11.0),
+                );
             }
 
             ui.separator();
@@ -92,7 +108,10 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
                     .size(11.0)
                     .color(Chrome::ACCENT),
             );
-            ui.checkbox(&mut opts.overwrite, "Overwrite existing files (otherwise auto-number)");
+            ui.checkbox(
+                &mut opts.overwrite,
+                "Overwrite existing files (otherwise auto-number)",
+            );
 
             ui.separator();
             ui.label(RichText::new("Destination").strong());
@@ -109,7 +128,10 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
             });
             ui.horizontal(|ui| {
                 if ui.button("Choose folder…").clicked() {
-                    if let Some(dir) = rfd::FileDialog::new().set_title("Export destination").pick_folder() {
+                    if let Some(dir) = rfd::FileDialog::new()
+                        .set_title("Export destination")
+                        .pick_folder()
+                    {
                         opts.output_dir = dir;
                     }
                 }
@@ -127,7 +149,11 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
                     }
                 });
                 if !ready {
-                    ui.label(RichText::new("Choose a destination folder to export.").color(Chrome::DANGER).size(11.0));
+                    ui.label(
+                        RichText::new("Choose a destination folder to export.")
+                            .color(Chrome::DANGER)
+                            .size(11.0),
+                    );
                 }
                 if ui.button("Close").clicked() {
                     start = None;
@@ -147,15 +173,24 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
 fn open_in_file_manager(dir: &std::path::Path) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new("explorer").arg(dir).spawn().map(|_| ())
+        std::process::Command::new("explorer")
+            .arg(dir)
+            .spawn()
+            .map(|_| ())
     }
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("open").arg(dir).spawn().map(|_| ())
+        std::process::Command::new("open")
+            .arg(dir)
+            .spawn()
+            .map(|_| ())
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        std::process::Command::new("xdg-open").arg(dir).spawn().map(|_| ())
+        std::process::Command::new("xdg-open")
+            .arg(dir)
+            .spawn()
+            .map(|_| ())
     }
 }
 
@@ -195,7 +230,10 @@ fn preferences_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
             });
             ui.horizontal(|ui| {
                 let mut mb = app.state.prefs.preview.cache_mb;
-                if ui.add(egui::Slider::new(&mut mb, 64..=2048).text("Cache MB")).changed() {
+                if ui
+                    .add(egui::Slider::new(&mut mb, 64..=2048).text("Cache MB"))
+                    .changed()
+                {
                     app.state.prefs.preview.cache_mb = mb;
                     changed = true;
                 }
@@ -216,7 +254,10 @@ fn preferences_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
             ui.label(RichText::new("Library").strong());
             ui.horizontal(|ui| {
                 let mut cols = app.state.prefs.grid_columns;
-                if ui.add(egui::Slider::new(&mut cols, 2..=8).text("Grid columns")).changed() {
+                if ui
+                    .add(egui::Slider::new(&mut cols, 2..=8).text("Grid columns"))
+                    .changed()
+                {
                     app.state.prefs.grid_columns = cols;
                     changed = true;
                 }
@@ -239,7 +280,8 @@ fn preferences_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
                     app.save_catalog();
                 }
                 if ui.button("Reload presets").clicked() {
-                    app.state.preset_store = Some(crate::presets::PresetStore::new(preset_dir.clone()));
+                    app.state.preset_store =
+                        Some(crate::presets::PresetStore::new(preset_dir.clone()));
                     app.state.status = "Reloaded presets".into();
                 }
                 if ui.button("Close").clicked() {

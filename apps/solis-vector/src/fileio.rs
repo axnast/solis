@@ -7,7 +7,7 @@ use crate::doc::{Document, FillStroke, PaintStyle, VectorObject};
 use crate::render;
 use solis_color::Rgba8;
 use solis_geom::{Path, Point, Rect};
-use solis_pdf::build::{PathSeg, PdfBuilder, PdfFont, PdfImage};
+use solis_pdf::build::{PathSeg, PdfBuilder};
 use solis_text::{FontDatabase, GlyphCache};
 use std::path::Path as FsPath;
 
@@ -62,7 +62,11 @@ fn color_hex(c: Rgba8) -> String {
 fn path_data(path: &Path) -> String {
     let mut d = String::new();
     for sp in &path.subpaths {
-        d.push_str(&format!("M {} {} ", fmt_num(sp.origin.x), fmt_num(sp.origin.y)));
+        d.push_str(&format!(
+            "M {} {} ",
+            fmt_num(sp.origin.x),
+            fmt_num(sp.origin.y)
+        ));
         for v in &sp.verbs {
             let (p1, p2, p3) = (v.p1(), v.p2(), v.p3());
             // A cubic whose controls are collinear with the chord is exported as a line.
@@ -126,8 +130,14 @@ pub fn to_svg(doc: &Document, include_artboard_bg: bool) -> String {
         if !obj.visible {
             continue;
         }
-        let (fill_attr, fill_opacity) = paint_attrs(&obj.style.fill, &mut defs, &mut gid, obj.style.fill_disabled);
-        let (stroke_attr, stroke_opacity) = paint_attrs(&obj.style.stroke.paint, &mut defs, &mut gid, false);
+        let (fill_attr, fill_opacity) = paint_attrs(
+            &obj.style.fill,
+            &mut defs,
+            &mut gid,
+            obj.style.fill_disabled,
+        );
+        let (stroke_attr, stroke_opacity) =
+            paint_attrs(&obj.style.stroke.paint, &mut defs, &mut gid, false);
         let mut attrs = String::new();
         attrs.push_str(&format!(" fill=\"{}\"", fill_attr));
         if fill_opacity < 1.0 {
@@ -135,9 +145,18 @@ pub fn to_svg(doc: &Document, include_artboard_bg: bool) -> String {
         }
         if obj.style.stroke.is_visible() {
             attrs.push_str(&format!(" stroke=\"{}\"", stroke_attr));
-            attrs.push_str(&format!(" stroke-width=\"{}\"", fmt_num(obj.style.stroke.width)));
-            attrs.push_str(&format!(" stroke-linejoin=\"{}\"", join_name(obj.style.stroke.join)));
-            attrs.push_str(&format!(" stroke-linecap=\"{}\"", cap_name(obj.style.stroke.cap)));
+            attrs.push_str(&format!(
+                " stroke-width=\"{}\"",
+                fmt_num(obj.style.stroke.width)
+            ));
+            attrs.push_str(&format!(
+                " stroke-linejoin=\"{}\"",
+                join_name(obj.style.stroke.join)
+            ));
+            attrs.push_str(&format!(
+                " stroke-linecap=\"{}\"",
+                cap_name(obj.style.stroke.cap)
+            ));
             if !obj.style.stroke.dash.is_empty() {
                 let d: Vec<String> = obj.style.stroke.dash.iter().map(|v| fmt_num(*v)).collect();
                 attrs.push_str(&format!(" stroke-dasharray=\"{}\"", d.join(" ")));
@@ -149,7 +168,12 @@ pub fn to_svg(doc: &Document, include_artboard_bg: bool) -> String {
         if obj.style.opacity < 1.0 {
             attrs.push_str(&format!(" opacity=\"{}\"", fmt_num(obj.style.opacity)));
         }
-        attrs.push_str(&format!(" transform=\"translate({} {}){}\"", fmt_num(-ab.offset_x), fmt_num(-ab.offset_y), transform_attr(obj.transform)));
+        attrs.push_str(&format!(
+            " transform=\"translate({} {}){}\"",
+            fmt_num(-ab.offset_x),
+            fmt_num(-ab.offset_y),
+            transform_attr(obj.transform)
+        ));
         let d = path_data(&obj.path);
         body.push_str(&format!("<path d=\"{}\"{}/>\n", d, attrs));
     }
@@ -166,7 +190,12 @@ pub fn to_svg(doc: &Document, include_artboard_bg: bool) -> String {
     )
 }
 
-fn paint_attrs(p: &PaintStyle, defs: &mut String, gid: &mut usize, disabled: bool) -> (String, f32) {
+fn paint_attrs(
+    p: &PaintStyle,
+    defs: &mut String,
+    gid: &mut usize,
+    disabled: bool,
+) -> (String, f32) {
     if disabled {
         return ("none".into(), 1.0);
     }
@@ -191,7 +220,11 @@ fn paint_attrs(p: &PaintStyle, defs: &mut String, gid: &mut usize, disabled: boo
             ));
             (format!("url(#{id})"), 1.0)
         }
-        PaintStyle::Radial { center, radius, stops } => {
+        PaintStyle::Radial {
+            center,
+            radius,
+            stops,
+        } => {
             let id = format!("grad{}", *gid);
             *gid += 1;
             let mut s = String::new();
@@ -228,7 +261,10 @@ fn cap_name(c: solis_geom::stroke::LineCap) -> &'static str {
 }
 
 fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 // ----------------------------------------------------------------- PDF export
@@ -330,9 +366,16 @@ pub fn write_raster(
 }
 
 /// Build a small preview surface (max `max_dim` pixels) for the navigator.
-pub fn preview(doc: &Document, fonts: Option<&FontDatabase>, cache: &mut GlyphCache, max_dim: u32) -> solis_image::Surface {
+pub fn preview(
+    doc: &Document,
+    fonts: Option<&FontDatabase>,
+    cache: &mut GlyphCache,
+    max_dim: u32,
+) -> solis_image::Surface {
     let ab = doc.artboard();
-    let scale = (max_dim as f32 / ab.width.max(1.0)).min(max_dim as f32 / ab.height.max(1.0)).min(4.0);
+    let scale = (max_dim as f32 / ab.width.max(1.0))
+        .min(max_dim as f32 / ab.height.max(1.0))
+        .min(4.0);
     render::render_document(doc, fonts, cache, scale.max(0.01), true).surface
 }
 
@@ -340,7 +383,11 @@ pub fn preview(doc: &Document, fonts: Option<&FontDatabase>, cache: &mut GlyphCa
 pub fn starter_document() -> Document {
     let mut doc = Document::new(800.0, 600.0);
     doc.artboards[0].background = Rgba8::new(250, 250, 252, 255);
-    let mut bg = VectorObject::new(0, "Background", Path::rect(Rect::new(0.0, 0.0, 800.0, 600.0)));
+    let mut bg = VectorObject::new(
+        0,
+        "Background",
+        Path::rect(Rect::new(0.0, 0.0, 800.0, 600.0)),
+    );
     bg.style = FillStroke::filled(Rgba8::new(244, 246, 250, 255));
     doc.insert(bg, true);
     let mut circle = VectorObject::new(
@@ -350,7 +397,11 @@ pub fn starter_document() -> Document {
     );
     circle.style = FillStroke::filled(Rgba8::new(255, 176, 72, 255));
     doc.insert(circle, true);
-    let mut hill = VectorObject::new(0, "Hill", Path::ellipse(Point::new(300.0, 620.0), 420.0, 220.0));
+    let mut hill = VectorObject::new(
+        0,
+        "Hill",
+        Path::ellipse(Point::new(300.0, 620.0), 420.0, 220.0),
+    );
     hill.style = FillStroke::filled(Rgba8::new(72, 140, 110, 255));
     doc.insert(hill, true);
     let mut star_obj = VectorObject::new(0, "Star", Path::new());
@@ -363,7 +414,11 @@ pub fn starter_document() -> Document {
         rotation: 0.0,
     });
     star_obj.path = star_obj.live.as_ref().unwrap().to_path();
-    star_obj.style = FillStroke::filled_and_stroked(Rgba8::new(250, 224, 110, 255), Rgba8::new(120, 90, 30, 255), 3.0);
+    star_obj.style = FillStroke::filled_and_stroked(
+        Rgba8::new(250, 224, 110, 255),
+        Rgba8::new(120, 90, 30, 255),
+        3.0,
+    );
     doc.insert(star_obj, true);
     doc.active_object = 1;
     doc
@@ -378,7 +433,11 @@ mod tests {
     fn doc_with_square() -> Document {
         let mut d = Document::new(100.0, 100.0);
         let mut o = VectorObject::new(0, "sq", Path::rect(Rect::new(10.0, 10.0, 40.0, 30.0)));
-        o.style = FillStroke::filled_and_stroked(Rgba8::new(255, 0, 0, 255), Rgba8::new(0, 0, 255, 255), 2.0);
+        o.style = FillStroke::filled_and_stroked(
+            Rgba8::new(255, 0, 0, 255),
+            Rgba8::new(0, 0, 255, 255),
+            2.0,
+        );
         d.insert(o, true);
         d
     }
@@ -391,7 +450,10 @@ mod tests {
         assert_eq!(back.objects.len(), 1);
         assert_eq!(back.width, 100.0);
         assert_eq!(back.objects[0].name, "sq");
-        assert_eq!(back.objects[0].style.fill, PaintStyle::Solid(Rgba8::new(255, 0, 0, 255)));
+        assert_eq!(
+            back.objects[0].style.fill,
+            PaintStyle::Solid(Rgba8::new(255, 0, 0, 255))
+        );
         assert!((back.objects[0].style.stroke.width - 2.0).abs() < 1e-6);
     }
 

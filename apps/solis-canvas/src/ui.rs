@@ -17,9 +17,9 @@ use solis_text::{FontDatabase, GlyphCache};
 use solis_ui::canvas::CanvasView;
 use solis_ui::color_picker::ColorPicker;
 use solis_ui::histogram::Histogram;
+use solis_ui::project::{self, ProjectHost};
 use solis_ui::shell::{AppShell, MenuItem, MenuSpec, ShellAction};
 use solis_ui::theme::Theme;
-use solis_ui::project::{self, ProjectHost};
 use std::path::PathBuf;
 
 /// Which dialog window is open, if any.
@@ -179,13 +179,18 @@ impl CanvasApp {
     /// Composite the whole document at full resolution.
     pub(crate) fn composite_full(&mut self) -> Surface {
         let fonts = self.fonts.clone();
-        self.host.doc.composite(fonts.as_deref(), &mut self.glyphs, 1.0)
+        self.host
+            .doc
+            .composite(fonts.as_deref(), &mut self.glyphs, 1.0)
     }
 
     /// Rebuild the on-screen proof when the revision or the target scale changed.
     pub(crate) fn rebuild_proof(&mut self) {
         let doc_pixels = self.host.doc.width as u64 * self.host.doc.height as u64;
-        let scale = if self.state.full_quality || self.prefs.preview_pixels == 0 || doc_pixels <= self.prefs.preview_pixels {
+        let scale = if self.state.full_quality
+            || self.prefs.preview_pixels == 0
+            || doc_pixels <= self.prefs.preview_pixels
+        {
             1.0
         } else {
             self.host.doc.render_scale(self.prefs.preview_pixels)
@@ -199,7 +204,10 @@ impl CanvasApp {
         }
         let t0 = state::now_ms();
         let fonts = self.fonts.clone();
-        let surf = self.host.doc.composite(fonts.as_deref(), &mut self.glyphs, scale);
+        let surf = self
+            .host
+            .doc
+            .composite(fonts.as_deref(), &mut self.glyphs, scale);
         self.state.last_composite_ms = state::now_ms().saturating_sub(t0);
         self.state.proof = Some((self.state.revision, scale, surf));
     }
@@ -217,15 +225,20 @@ impl CanvasApp {
 
     /// The document rect in document coordinates.
     pub(crate) fn doc_rect(&self) -> Rect {
-        Rect::new(0.0, 0.0, self.host.doc.width as f32, self.host.doc.height as f32)
+        Rect::new(
+            0.0,
+            0.0,
+            self.host.doc.width as f32,
+            self.host.doc.height as f32,
+        )
     }
 
     pub(crate) fn active_selection(&self) -> Option<Selection> {
-        self.host
-            .doc
-            .selection
-            .as_ref()
-            .map(|m| Selection { width: m.1, height: m.2, mask: m.0.as_ref().clone() })
+        self.host.doc.selection.as_ref().map(|m| Selection {
+            width: m.1,
+            height: m.2,
+            mask: m.0.as_ref().clone(),
+        })
     }
 
     // --------------------------------------------------------------- actions
@@ -245,7 +258,9 @@ impl CanvasApp {
                 self.checkpoint("New Layer");
                 let id = self.host.doc.alloc_id();
                 let surf = Surface::new(self.host.doc.width, self.host.doc.height);
-                self.host.doc.add_layer(Layer::raster(id, "Layer", surf), true);
+                self.host
+                    .doc
+                    .add_layer(Layer::raster(id, "Layer", surf), true);
                 let n = self.host.doc.layers.len();
                 self.host.doc.layers[self.host.doc.active_layer].name = format!("Layer {n}");
                 self.after_edit("New layer");
@@ -356,12 +371,51 @@ impl CanvasApp {
                 self.after_edit("Clipping toggled");
             }
             // ---- Adjustments (destructive on the active layer, or as a layer)
-            "adj.layer.brightness" => self.add_adjustment("Brightness/Contrast", Adjustments { brightness: 0.1, contrast: 0.1, ..Default::default() }),
-            "adj.layer.exposure" => self.add_adjustment("Exposure", Adjustments { exposure: 0.5, ..Default::default() }),
-            "adj.layer.hsl" => self.add_adjustment("Hue/Saturation", Adjustments { hue: 15.0, saturation: 0.15, ..Default::default() }),
-            "adj.layer.vibrance" => self.add_adjustment("Vibrance", Adjustments { vibrance: 0.3, ..Default::default() }),
-            "adj.layer.bw" => self.add_adjustment("Black & White", Adjustments { saturation: -1.0, ..Default::default() }),
-            "adj.layer.warm" => self.add_adjustment("Warm Photo", Adjustments { temperature: 0.25, shadows: 0.1, ..Default::default() }),
+            "adj.layer.brightness" => self.add_adjustment(
+                "Brightness/Contrast",
+                Adjustments {
+                    brightness: 0.1,
+                    contrast: 0.1,
+                    ..Default::default()
+                },
+            ),
+            "adj.layer.exposure" => self.add_adjustment(
+                "Exposure",
+                Adjustments {
+                    exposure: 0.5,
+                    ..Default::default()
+                },
+            ),
+            "adj.layer.hsl" => self.add_adjustment(
+                "Hue/Saturation",
+                Adjustments {
+                    hue: 15.0,
+                    saturation: 0.15,
+                    ..Default::default()
+                },
+            ),
+            "adj.layer.vibrance" => self.add_adjustment(
+                "Vibrance",
+                Adjustments {
+                    vibrance: 0.3,
+                    ..Default::default()
+                },
+            ),
+            "adj.layer.bw" => self.add_adjustment(
+                "Black & White",
+                Adjustments {
+                    saturation: -1.0,
+                    ..Default::default()
+                },
+            ),
+            "adj.layer.warm" => self.add_adjustment(
+                "Warm Photo",
+                Adjustments {
+                    temperature: 0.25,
+                    shadows: 0.1,
+                    ..Default::default()
+                },
+            ),
             "adj.edit" => {
                 self.adjust_target = match self.host.doc.active().map(|l| &l.kind) {
                     Some(LayerKind::Adjustment(a)) => **a,
@@ -402,7 +456,12 @@ impl CanvasApp {
             }
             "image.crop.selection" => {
                 if let Some(r) = self.host.doc.selection.as_ref().and_then(|m| {
-                    Selection { width: m.1, height: m.2, mask: m.0.as_ref().clone() }.bounds()
+                    Selection {
+                        width: m.1,
+                        height: m.2,
+                        mask: m.0.as_ref().clone(),
+                    }
+                    .bounds()
                 }) {
                     self.checkpoint("Crop to Selection");
                     ops::crop_document(&mut self.host.doc, r);
@@ -561,7 +620,8 @@ impl CanvasApp {
             self.dialog = Dialog::None;
         } else {
             self.host.undo();
-            self.state.notify("Select a pixel or fill layer that is not locked", false);
+            self.state
+                .notify("Select a pixel or fill layer that is not locked", false);
         }
     }
 
@@ -573,8 +633,12 @@ impl CanvasApp {
     }
 
     fn run_plugin(&mut self, idx: usize) {
-        let Some(reg) = self.registry.as_ref() else { return };
-        let Some(installed) = reg.plugins.get(idx) else { return };
+        let Some(reg) = self.registry.as_ref() else {
+            return;
+        };
+        let Some(installed) = reg.plugins.get(idx) else {
+            return;
+        };
         let name = installed.manifest.name.clone();
         let dir = installed.dir.clone();
         if !installed.enabled {
@@ -588,7 +652,14 @@ impl CanvasApp {
                     .get(idx)
                     .filter(|v| v.len() == installed.manifest.params.len())
                     .cloned()
-                    .unwrap_or_else(|| installed.manifest.params.iter().map(|p| p.default).collect());
+                    .unwrap_or_else(|| {
+                        installed
+                            .manifest
+                            .params
+                            .iter()
+                            .map(|p| p.default)
+                            .collect()
+                    });
                 self.checkpoint(&format!("Plugin {name}"));
                 match ops::plugin_filter_active(&mut self.host.doc, &plugin, &params) {
                     Ok(()) => self.after_edit(&format!("Applied plugin {name}")),
@@ -598,7 +669,9 @@ impl CanvasApp {
                     }
                 }
             }
-            Err(e) => self.state.notify(format!("Could not load {name}: {e}"), false),
+            Err(e) => self
+                .state
+                .notify(format!("Could not load {name}: {e}"), false),
         }
         let _ = dir;
     }
@@ -632,7 +705,12 @@ impl CanvasApp {
         if min_x >= max_x || min_y >= max_y {
             return None;
         }
-        Some(Rect::new(min_x as f32, min_y as f32, (max_x - min_x) as f32, (max_y - min_y) as f32))
+        Some(Rect::new(
+            min_x as f32,
+            min_y as f32,
+            (max_x - min_x) as f32,
+            (max_y - min_y) as f32,
+        ))
     }
 
     // ------------------------------------------------------------ file work
@@ -650,12 +728,19 @@ impl CanvasApp {
     }
 
     pub(crate) fn open_file(&mut self, path: &PathBuf) {
-        match path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()) {
+        match path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+        {
             Some(ext) if ext == DOC_EXT || ext == "json" => match self.host.open_from(path) {
                 Ok(()) => {
                     self.state.fit_pending = true;
                     self.touch();
-                    let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                    let name = path
+                        .file_name()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_default();
                     self.state.notify(format!("Opened {name}"), true);
                 }
                 Err(e) => self.state.notify(format!("Open failed: {e}"), false),
@@ -665,7 +750,10 @@ impl CanvasApp {
                     Ok(doc) => {
                         self.checkpoint("Open PSD");
                         self.load_psd(doc);
-                        let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                        let name = path
+                            .file_name()
+                            .map(|s| s.to_string_lossy().to_string())
+                            .unwrap_or_default();
                         self.after_edit(&format!("Imported {name}"));
                     }
                     Err(e) => self.state.notify(format!("PSD import failed: {e}"), false),
@@ -688,13 +776,19 @@ impl CanvasApp {
                     let h = surf.height.max(self.host.doc.height);
                     self.host.doc = Document::new(w, h);
                     self.host.doc.layers.clear();
-                    layer.name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Imported".into());
+                    layer.name = path
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_else(|| "Imported".into());
                     self.host.doc.layers.push(layer);
                     self.host.doc.active_layer = 0;
                     self.resize_w = w;
                     self.resize_h = h;
                     self.state.fit_pending = true;
-                    let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                    let name = path
+                        .file_name()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_default();
                     self.after_edit(&format!("Opened {name}"));
                 }
                 Err(e) => self.state.notify(format!("Unsupported file: {e}"), false),
@@ -716,8 +810,14 @@ impl CanvasApp {
         }
         if self.host.doc.layers.is_empty() {
             let id = self.host.doc.alloc_id();
-            let flat = psd.composite.clone().unwrap_or_else(|| Surface::new(psd.width, psd.height));
-            self.host.doc.layers.push(Layer::raster(id, "Flattened", flat));
+            let flat = psd
+                .composite
+                .clone()
+                .unwrap_or_else(|| Surface::new(psd.width, psd.height));
+            self.host
+                .doc
+                .layers
+                .push(Layer::raster(id, "Flattened", flat));
         }
         self.host.doc.active_layer = self.host.doc.layers.len() - 1;
         self.resize_w = psd.width;
@@ -726,14 +826,26 @@ impl CanvasApp {
     }
 
     fn import_as_layer(&mut self) {
-        let Some(path) = project::pick_open("Import image as layer", &[("Images", &["png", "jpg", "jpeg", "tif", "tiff", "webp", "gif", "bmp", "tga", "qoi", "exr", "hdr", "ppm"])]) else {
+        let Some(path) = project::pick_open(
+            "Import image as layer",
+            &[(
+                "Images",
+                &[
+                    "png", "jpg", "jpeg", "tif", "tiff", "webp", "gif", "bmp", "tga", "qoi", "exr",
+                    "hdr", "ppm",
+                ],
+            )],
+        ) else {
             return;
         };
         match solis_image::codec::load(&path) {
             Ok(surf) => {
                 self.checkpoint("Import Layer");
                 let id = self.host.doc.alloc_id();
-                let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Image".into());
+                let name = path
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "Image".into());
                 let layer = Layer::raster(id, &name, surf);
                 self.host.doc.add_layer(layer, true);
                 self.after_edit(&format!("Imported {name}"));
@@ -743,7 +855,15 @@ impl CanvasApp {
     }
 
     fn import_raw(&mut self) {
-        let Some(path) = project::pick_open("Open camera RAW", &[("RAW", &["dng", "cr2", "nef", "arw", "raf", "orf", "rw2", "pef", "srw"])]) else {
+        let Some(path) = project::pick_open(
+            "Open camera RAW",
+            &[(
+                "RAW",
+                &[
+                    "dng", "cr2", "nef", "arw", "raf", "orf", "rw2", "pef", "srw",
+                ],
+            )],
+        ) else {
             return;
         };
         self.develop_path = Some(path);
@@ -754,15 +874,32 @@ impl CanvasApp {
     }
 
     pub(crate) fn export_psd(&mut self) {
-        let Some(path) = project::pick_save("Export layered PSD", "document.psd", &[("Photoshop", &["psd"])]) else {
+        let Some(path) = project::pick_save(
+            "Export layered PSD",
+            "document.psd",
+            &[("Photoshop", &["psd"])],
+        ) else {
             return;
         };
         let fonts = self.fonts.clone();
         let layers = crate::doc::to_psd_layers(&self.host.doc, fonts.as_deref(), &mut self.glyphs);
         let composite = self.composite_full();
-        match solis_image::psd::write_psd(self.host.doc.width, self.host.doc.height, &layers, &composite) {
+        match solis_image::psd::write_psd(
+            self.host.doc.width,
+            self.host.doc.height,
+            &layers,
+            &composite,
+        ) {
             Ok(bytes) => match std::fs::write(&path, &bytes) {
-                Ok(()) => self.state.notify(format!("Wrote {} ({} layers, {} KB)", path.display(), layers.len(), bytes.len() / 1024), true),
+                Ok(()) => self.state.notify(
+                    format!(
+                        "Wrote {} ({} layers, {} KB)",
+                        path.display(),
+                        layers.len(),
+                        bytes.len() / 1024
+                    ),
+                    true,
+                ),
                 Err(e) => self.state.notify(format!("Write failed: {e}"), false),
             },
             Err(e) => self.state.notify(format!("PSD export failed: {e}"), false),
@@ -770,7 +907,13 @@ impl CanvasApp {
     }
 
     /// Run the export described by the export dialog.
-    pub(crate) fn run_export(&mut self, path: PathBuf, _format: solis_image::codec::Format, quality: u8, scale: f32) {
+    pub(crate) fn run_export(
+        &mut self,
+        path: PathBuf,
+        _format: solis_image::codec::Format,
+        quality: u8,
+        scale: f32,
+    ) {
         self.state.full_quality = true;
         let mut surf = self.composite_full();
         self.state.full_quality = false;
@@ -782,7 +925,10 @@ impl CanvasApp {
         match solis_image::codec::save(&surf, &path, quality) {
             Ok(()) => {
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                self.state.notify(format!("Exported {} ({} KB)", path.display(), size / 1024), true);
+                self.state.notify(
+                    format!("Exported {} ({} KB)", path.display(), size / 1024),
+                    true,
+                );
                 self.dialog = Dialog::None;
             }
             Err(e) => self.state.notify(format!("Export failed: {e}"), false),
@@ -793,7 +939,11 @@ impl CanvasApp {
         let path = match self.host.path.clone() {
             Some(p) => p,
             None => {
-                let Some(p) = project::pick_save("Save project", &format!("Untitled.{DOC_EXT}"), &[("Solis Canvas", &[DOC_EXT])]) else {
+                let Some(p) = project::pick_save(
+                    "Save project",
+                    &format!("Untitled.{DOC_EXT}"),
+                    &[("Solis Canvas", &[DOC_EXT])],
+                ) else {
                     return;
                 };
                 p
@@ -806,7 +956,11 @@ impl CanvasApp {
     }
 
     pub(crate) fn save_as(&mut self) {
-        let Some(p) = project::pick_save("Save project as", &format!("Untitled.{DOC_EXT}"), &[("Solis Canvas", &[DOC_EXT])]) else {
+        let Some(p) = project::pick_save(
+            "Save project as",
+            &format!("Untitled.{DOC_EXT}"),
+            &[("Solis Canvas", &[DOC_EXT])],
+        ) else {
             return;
         };
         match self.host.save_to(&p) {
@@ -816,7 +970,20 @@ impl CanvasApp {
     }
 
     pub(crate) fn open_dialog(&mut self) {
-        if let Some(p) = project::pick_open("Open document", &[("Solis Canvas", &[DOC_EXT]), ("Images", &["png", "jpg", "jpeg", "tif", "tiff", "webp", "psd", "exr", "hdr"]), ("RAW", &["dng", "cr2", "nef", "arw", "raf"]), ("All", &["*"])]) {
+        if let Some(p) = project::pick_open(
+            "Open document",
+            &[
+                ("Solis Canvas", &[DOC_EXT]),
+                (
+                    "Images",
+                    &[
+                        "png", "jpg", "jpeg", "tif", "tiff", "webp", "psd", "exr", "hdr",
+                    ],
+                ),
+                ("RAW", &["dng", "cr2", "nef", "arw", "raf"]),
+                ("All", &["*"]),
+            ],
+        ) {
             self.open_file(&p);
         }
     }
@@ -883,13 +1050,21 @@ impl CanvasApp {
                     new_tool = Some(Tool::MagicWand);
                 }
                 if i.consume_key(egui::Modifiers::NONE, M) {
-                    new_tool = Some(if shift { Tool::EllipseSelect } else { Tool::RectSelect });
+                    new_tool = Some(if shift {
+                        Tool::EllipseSelect
+                    } else {
+                        Tool::RectSelect
+                    });
                 }
                 if i.consume_key(egui::Modifiers::NONE, L) {
                     new_tool = Some(if shift { Tool::PolySelect } else { Tool::Lasso });
                 }
                 if i.consume_key(egui::Modifiers::NONE, U) {
-                    new_tool = Some(if shift { Tool::ShapeEllipse } else { Tool::ShapeRect });
+                    new_tool = Some(if shift {
+                        Tool::ShapeEllipse
+                    } else {
+                        Tool::ShapeRect
+                    });
                 }
                 let mods_shift = egui::Modifiers::SHIFT;
                 if i.consume_key(mods_shift, OpenBracket) {
@@ -912,7 +1087,9 @@ impl CanvasApp {
                 if i.consume_key(egui::Modifiers::NONE, Enter) {
                     self.close_polygon();
                 }
-                if i.consume_key(egui::Modifiers::NONE, Delete) || i.consume_key(egui::Modifiers::NONE, Backspace) {
+                if i.consume_key(egui::Modifiers::NONE, Delete)
+                    || i.consume_key(egui::Modifiers::NONE, Backspace)
+                {
                     self.checkpoint("Clear");
                     if ops::clear_selection(&mut self.host.doc) {
                         self.after_edit("Cleared selection");
@@ -923,7 +1100,10 @@ impl CanvasApp {
                 if i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z) {
                     undo = true;
                 }
-                if i.consume_key(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::Z) {
+                if i.consume_key(
+                    egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
+                    egui::Key::Z,
+                ) {
                     redo = true;
                 }
                 if i.consume_key(egui::Modifiers::COMMAND, egui::Key::Y) {
@@ -938,10 +1118,16 @@ impl CanvasApp {
                 if i.consume_key(egui::Modifiers::COMMAND, egui::Key::A) {
                     select_all = true;
                 }
-                if i.consume_key(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::A) {
+                if i.consume_key(
+                    egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
+                    egui::Key::A,
+                ) {
                     deselect = true;
                 }
-                if i.consume_key(egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT), egui::Key::I) {
+                if i.consume_key(
+                    egui::Modifiers::COMMAND.plus(egui::Modifiers::SHIFT),
+                    egui::Key::I,
+                ) {
                     invert = true;
                 }
             }
@@ -1055,7 +1241,12 @@ impl CanvasApp {
                 }
             }
             (Gesture::Crop { start, current }, Tool::Crop) => {
-                let r = crate::tools::drag_rect(*start, *current, self.host.doc.width, self.host.doc.height);
+                let r = crate::tools::drag_rect(
+                    *start,
+                    *current,
+                    self.host.doc.width,
+                    self.host.doc.height,
+                );
                 if r.w > 2.0 && r.h > 2.0 {
                     self.checkpoint("Crop");
                     ops::crop_document(&mut self.host.doc, r);
@@ -1072,7 +1263,13 @@ impl CanvasApp {
                     stops.sort_by(|a, b| a.0.total_cmp(&b.0));
                 }
                 self.checkpoint("Gradient");
-                if ops::gradient_fill(&mut self.host.doc, *start, *current, &stops, self.state.gradient.radial) {
+                if ops::gradient_fill(
+                    &mut self.host.doc,
+                    *start,
+                    *current,
+                    &stops,
+                    self.state.gradient.radial,
+                ) {
                     self.after_edit("Gradient applied");
                 }
             }
@@ -1081,11 +1278,21 @@ impl CanvasApp {
                 if r.w >= 1.0 && r.h >= 1.0 {
                     self.checkpoint("Draw Shape");
                     let path = match tool {
-                        Tool::ShapeEllipse => solis_geom::Path::ellipse(r.center(), r.w / 2.0, r.h / 2.0),
+                        Tool::ShapeEllipse => {
+                            solis_geom::Path::ellipse(r.center(), r.w / 2.0, r.h / 2.0)
+                        }
                         _ => solis_geom::Path::rect(r),
                     };
-                    let fill = if self.state.shape_fill { Some(self.state.brush.color) } else { None };
-                    let stroke = if self.state.shape_stroke { Some(self.state.brush.secondary) } else { None };
+                    let fill = if self.state.shape_fill {
+                        Some(self.state.brush.color)
+                    } else {
+                        None
+                    };
+                    let stroke = if self.state.shape_stroke {
+                        Some(self.state.brush.secondary)
+                    } else {
+                        None
+                    };
                     ops::add_shape_layer(
                         &mut self.host.doc,
                         match tool {
@@ -1167,7 +1374,8 @@ impl CanvasApp {
 
 /// Install the app-specific menu bar entries.
 fn install_menus(shell: &mut AppShell) {
-    let custom = |label: &'static str, key: &str| MenuItem::new(label, ShellAction::Custom(key.to_string()));
+    let custom =
+        |label: &'static str, key: &str| MenuItem::new(label, ShellAction::Custom(key.to_string()));
 
     shell.add_menu(MenuSpec {
         title: "Layer",
@@ -1183,7 +1391,10 @@ fn install_menus(shell: &mut AppShell) {
             custom("Move Layer Down", "layer.down").separator(),
             custom("New Fill Layer", "layer.fill"),
             custom("New Text Layer", "layer.text"),
-            custom("New Adjustment Layer: Brightness/Contrast", "adj.layer.brightness"),
+            custom(
+                "New Adjustment Layer: Brightness/Contrast",
+                "adj.layer.brightness",
+            ),
             custom("New Adjustment Layer: Exposure", "adj.layer.exposure"),
             custom("New Adjustment Layer: Hue/Saturation", "adj.layer.hsl"),
             custom("New Adjustment Layer: Vibrance", "adj.layer.vibrance"),
@@ -1363,10 +1574,8 @@ impl CanvasApp {
                 self.canvas.pan = egui::Vec2::ZERO;
             }
             ShellAction::Preferences => self.dialog = Dialog::Preferences,
-            ShellAction::Custom(key) => {
-                if !self.dispatch(&key, ctx) {
-                    self.shell.status = format!("Action '{key}' is not available in this build");
-                }
+            ShellAction::Custom(key) if !self.dispatch(&key, ctx) => {
+                self.shell.status = format!("Action '{key}' is not available in this build");
             }
             _ => {}
         }

@@ -36,7 +36,11 @@ pub fn active_raster_mut(doc: &mut Document) -> Option<&mut Surface> {
 }
 
 /// Flatten the whole document (with text) into a single surface.
-pub fn flatten(doc: &Document, fonts: Option<&solis_text::FontDatabase>, cache: &mut solis_text::GlyphCache) -> Surface {
+pub fn flatten(
+    doc: &Document,
+    fonts: Option<&solis_text::FontDatabase>,
+    cache: &mut solis_text::GlyphCache,
+) -> Surface {
     doc.composite(fonts, cache, 1.0)
 }
 
@@ -54,7 +58,7 @@ pub fn filter_active(doc: &mut Document, f: impl FnOnce(&mut Surface)) -> bool {
     if let Some(mask) = selection {
         if mask.len() == before.len_pixels() {
             // Blend the filtered result back through the selection mask.
-            for (i, px) in surface.data.chunks_exact_mut(4).enumerate() {
+            for (i, px) in surface.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let m = mask[i] as u32;
                 if m == 255 {
                     continue;
@@ -173,22 +177,23 @@ impl FilterKind {
             FilterKind::Threshold => filter::threshold(s, amount.clamp(0.0, 255.0) as u8),
             FilterKind::Median => filter::median3(s),
             FilterKind::Invert => {
-                for px in s.data.chunks_exact_mut(4) {
+                for px in s.data.as_chunks_mut::<4>().0 {
                     px[0] = 255 - px[0];
                     px[1] = 255 - px[1];
                     px[2] = 255 - px[2];
                 }
             }
             FilterKind::Grayscale => {
-                for px in s.data.chunks_exact_mut(4) {
-                    let l = (0.2126 * px[0] as f32 + 0.7152 * px[1] as f32 + 0.0722 * px[2] as f32) as u8;
+                for px in s.data.as_chunks_mut::<4>().0 {
+                    let l = (0.2126 * px[0] as f32 + 0.7152 * px[1] as f32 + 0.0722 * px[2] as f32)
+                        as u8;
                     px[0] = l;
                     px[1] = l;
                     px[2] = l;
                 }
             }
             FilterKind::Sepia => {
-                for px in s.data.chunks_exact_mut(4) {
+                for px in s.data.as_chunks_mut::<4>().0 {
                     let (r, g, b) = (px[0] as f32, px[1] as f32, px[2] as f32);
                     px[0] = (0.393 * r + 0.769 * g + 0.189 * b).min(255.0) as u8;
                     px[1] = (0.349 * r + 0.686 * g + 0.168 * b).min(255.0) as u8;
@@ -206,7 +211,16 @@ impl FilterKind {
                         let d = (dx * dx + dy * dy).sqrt() / std::f32::consts::SQRT_2;
                         let f = 1.0 - strength * (d * d).clamp(0.0, 1.0);
                         let c = s.get(x, y);
-                        s.set(x, y, Rgba8::new((c.r as f32 * f) as u8, (c.g as f32 * f) as u8, (c.b as f32 * f) as u8, c.a));
+                        s.set(
+                            x,
+                            y,
+                            Rgba8::new(
+                                (c.r as f32 * f) as u8,
+                                (c.g as f32 * f) as u8,
+                                (c.b as f32 * f) as u8,
+                                c.a,
+                            ),
+                        );
                     }
                 }
             }
@@ -216,9 +230,15 @@ impl FilterKind {
 
 /// Run a sandboxed plugin filter over the active layer (or the whole flattened
 /// document when the active layer is not raster). Returns the plugin's message on error.
-pub fn plugin_filter_active(doc: &mut Document, plugin: &PluginInstance, params: &[f32]) -> Result<(), String> {
+pub fn plugin_filter_active(
+    doc: &mut Document,
+    plugin: &PluginInstance,
+    params: &[f32],
+) -> Result<(), String> {
     let input = flatten(doc, None, &mut solis_text::GlyphCache::new(8));
-    let out = plugin.apply_filter(&input, params).map_err(|e| e.to_string())?;
+    let out = plugin
+        .apply_filter(&input, params)
+        .map_err(|e| e.to_string())?;
     // Write the result back into a new raster layer above the active one.
     let id = doc.alloc_id();
     let layer = Layer::raster(id, &format!("Plugin: {}", plugin.manifest().name), out);
@@ -249,7 +269,7 @@ pub fn clear_selection(doc: &mut Document) -> bool {
     };
     match mask {
         Some(m) if m.len() == surface.len_pixels() => {
-            for (i, px) in surface.data.chunks_exact_mut(4).enumerate() {
+            for (i, px) in surface.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let a = (px[3] as u32 * (255 - m[i] as u32)) / 255;
                 px[3] = a as u8;
             }
@@ -260,7 +280,15 @@ pub fn clear_selection(doc: &mut Document) -> bool {
 }
 
 /// Paint a brush stroke segment with the selection as a clipping mask.
-pub fn brush_segment(doc: &mut Document, brush: &Brush, a: Point, b: Point, color: Rgba8, pressure: f32, seed: u32) -> bool {
+pub fn brush_segment(
+    doc: &mut Document,
+    brush: &Brush,
+    a: Point,
+    b: Point,
+    color: Rgba8,
+    pressure: f32,
+    seed: u32,
+) -> bool {
     let mask = doc.selection.as_ref().map(|m| m.0.clone());
     let Some(surface) = active_raster_mut(doc) else {
         return false;
@@ -279,7 +307,15 @@ pub fn brush_segment(doc: &mut Document, brush: &Brush, a: Point, b: Point, colo
         let mut scratch = surface.crop(rect);
         let local_a = Point::new(a.x - x0 as f32, a.y - y0 as f32);
         let local_b = Point::new(b.x - x0 as f32, b.y - y0 as f32);
-        brush.stroke_segment(&mut scratch, local_a, local_b, color, pressure, pressure, seed);
+        brush.stroke_segment(
+            &mut scratch,
+            local_a,
+            local_b,
+            color,
+            pressure,
+            pressure,
+            seed,
+        );
         let m = mask.unwrap();
         for y in 0..scratch.height {
             for x in 0..scratch.width {
@@ -294,7 +330,11 @@ pub fn brush_segment(doc: &mut Document, brush: &Brush, a: Point, b: Point, colo
                 }
                 let d = surface.get(x0 + x, y0 + y);
                 let out = solis_color::composite(BlendMode::Normal, d.to_f32(), s.to_f32(), cov);
-                surface.set(x0 + x, y0 + y, Rgba8::from_f32(out[0], out[1], out[2], out[3]));
+                surface.set(
+                    x0 + x,
+                    y0 + y,
+                    Rgba8::from_f32(out[0], out[1], out[2], out[3]),
+                );
             }
         }
     } else {
@@ -304,7 +344,13 @@ pub fn brush_segment(doc: &mut Document, brush: &Brush, a: Point, b: Point, colo
 }
 
 /// Clone stamp: copy from `source` to `dest` with a soft round brush.
-pub fn clone_stamp(doc: &mut Document, source_offset: Point, dest: Point, radius: f32, opacity: f32) -> bool {
+pub fn clone_stamp(
+    doc: &mut Document,
+    source_offset: Point,
+    dest: Point,
+    radius: f32,
+    opacity: f32,
+) -> bool {
     let mask = doc.selection.as_ref().map(|m| m.0.clone());
     let Some(surface) = active_raster_mut(doc) else {
         return false;
@@ -339,7 +385,11 @@ pub fn clone_stamp(doc: &mut Document, source_offset: Point, dest: Point, radius
             let s = snapshot.get(sx as u32, sy as u32);
             let b = surface.get(x as u32, y as u32);
             let out = solis_color::composite(BlendMode::Normal, b.to_f32(), s.to_f32(), cov);
-            surface.set(x as u32, y as u32, Rgba8::from_f32(out[0], out[1], out[2], out[3]));
+            surface.set(
+                x as u32,
+                y as u32,
+                Rgba8::from_f32(out[0], out[1], out[2], out[3]),
+            );
         }
     }
     true
@@ -394,7 +444,11 @@ pub fn heal_spot(doc: &mut Document, center: Point, radius: f32) -> bool {
             for k in 0..4 {
                 out[k] = b[k] + (fill[k] - b[k]) * cov;
             }
-            surface.set(x as u32, y as u32, Rgba8::from_f32(out[0], out[1], out[2], out[3]));
+            surface.set(
+                x as u32,
+                y as u32,
+                Rgba8::from_f32(out[0], out[1], out[2], out[3]),
+            );
         }
     }
     true
@@ -413,7 +467,11 @@ pub fn gradient_fill(
         return false;
     };
     let paint = if radial {
-        paint::Paint::Radial { center: from, radius: from.dist(to).max(1.0), stops }
+        paint::Paint::Radial {
+            center: from,
+            radius: from.dist(to).max(1.0),
+            stops,
+        }
     } else {
         paint::Paint::Linear { from, to, stops }
     };
@@ -447,7 +505,11 @@ fn paint_sample(paint: &paint::Paint, x: f32, y: f32) -> Rgba8 {
             let t = (Point::new(x, y).sub(*from).dot(d)) / len2;
             paint::sample_stops(stops, t.clamp(0.0, 1.0))
         }
-        paint::Paint::Radial { center, radius, stops } => {
+        paint::Paint::Radial {
+            center,
+            radius,
+            stops,
+        } => {
             let dist = Point::new(x, y).dist(*center) / radius.max(1e-6);
             paint::sample_stops(stops, dist.clamp(0.0, 1.0))
         }
@@ -506,7 +568,10 @@ pub fn resize_document(doc: &mut Document, new_w: u32, new_h: u32, method: ops::
         if let LayerKind::Raster(p) = &mut layer.kind {
             let surf = p.make_mut();
             *surf = ops::resize(surf, new_w, new_h, method);
-            layer.offset = [(layer.offset[0] as f32 * sx) as i32, (layer.offset[1] as f32 * sy) as i32];
+            layer.offset = [
+                (layer.offset[0] as f32 * sx) as i32,
+                (layer.offset[1] as f32 * sy) as i32,
+            ];
         } else if let LayerKind::Text(t) = &mut layer.kind {
             t.x *= sx;
             t.y *= sy;
@@ -516,7 +581,11 @@ pub fn resize_document(doc: &mut Document, new_w: u32, new_h: u32, method: ops::
         }
     }
     if let Some(m) = &mut doc.selection {
-        let sel = Selection { width: m.1, height: m.2, mask: m.0.as_ref().clone() };
+        let sel = Selection {
+            width: m.1,
+            height: m.2,
+            mask: m.0.as_ref().clone(),
+        };
         let mut resized = Selection::empty(new_w, new_h);
         for y in 0..new_h {
             for x in 0..new_w {
@@ -607,7 +676,13 @@ pub fn invert_mask(doc: &mut Document) -> bool {
                 *v = 255 - *v;
             }
         }
-        None => layer.mask = Some(MaskBuf(std::sync::Arc::new(vec![255; (doc.width * doc.height) as usize]), doc.width, doc.height)),
+        None => {
+            layer.mask = Some(MaskBuf(
+                std::sync::Arc::new(vec![255; (doc.width * doc.height) as usize]),
+                doc.width,
+                doc.height,
+            ))
+        }
     }
     true
 }
@@ -636,7 +711,7 @@ pub fn apply_mask(doc: &mut Document) -> bool {
     if let LayerKind::Raster(p) = &mut layer.kind {
         let surf = p.make_mut();
         if m.0.len() == surf.len_pixels() {
-            for (i, px) in surf.data.chunks_exact_mut(4).enumerate() {
+            for (i, px) in surf.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 px[3] = (px[3] as u32 * m.0[i] as u32 / 255) as u8;
             }
         }
@@ -698,9 +773,24 @@ pub fn add_text_layer(doc: &mut Document, text: &str, style: TextStyle, x: f32, 
     let id = doc.alloc_id();
     let name = {
         let t: String = text.chars().take(24).collect();
-        if t.trim().is_empty() { "Text".to_string() } else { t }
+        if t.trim().is_empty() {
+            "Text".to_string()
+        } else {
+            t
+        }
     };
-    let layer = Layer::text(id, &name, TextLayer { text: text.to_string(), style, max_width: 0.0, x, y, rotation_deg: 0.0 });
+    let layer = Layer::text(
+        id,
+        &name,
+        TextLayer {
+            text: text.to_string(),
+            style,
+            max_width: 0.0,
+            x,
+            y,
+            rotation_deg: 0.0,
+        },
+    );
     let idx = (doc.active_layer + 1).min(doc.layers.len());
     doc.layers.insert(idx, layer);
     doc.active_layer = idx;
@@ -708,9 +798,28 @@ pub fn add_text_layer(doc: &mut Document, text: &str, style: TextStyle, x: f32, 
 }
 
 /// Add a shape layer.
-pub fn add_shape_layer(doc: &mut Document, name: &str, path: Path, fill: Option<Rgba8>, stroke: Option<Rgba8>, stroke_width: f32) -> u64 {
+pub fn add_shape_layer(
+    doc: &mut Document,
+    name: &str,
+    path: Path,
+    fill: Option<Rgba8>,
+    stroke: Option<Rgba8>,
+    stroke_width: f32,
+) -> u64 {
     let id = doc.alloc_id();
-    let layer = Layer::shape(id, name, ShapeLayer { path, fill, stroke, stroke_width, x: 0.0, y: 0.0, rotation_deg: 0.0 });
+    let layer = Layer::shape(
+        id,
+        name,
+        ShapeLayer {
+            path,
+            fill,
+            stroke,
+            stroke_width,
+            x: 0.0,
+            y: 0.0,
+            rotation_deg: 0.0,
+        },
+    );
     let idx = (doc.active_layer + 1).min(doc.layers.len());
     doc.layers.insert(idx, layer);
     doc.active_layer = idx;
@@ -749,7 +858,11 @@ pub fn stamp_visible(doc: &mut Document, fonts: Option<&solis_text::FontDatabase
 }
 
 /// Sample the composite colour at a point.
-pub fn sample_color(doc: &Document, fonts: Option<&solis_text::FontDatabase>, p: Point) -> Option<Rgba8> {
+pub fn sample_color(
+    doc: &Document,
+    fonts: Option<&solis_text::FontDatabase>,
+    p: Point,
+) -> Option<Rgba8> {
     if p.x < 0.0 || p.y < 0.0 || p.x >= doc.width as f32 || p.y >= doc.height as f32 {
         return None;
     }
@@ -839,7 +952,8 @@ mod tests {
     #[test]
     fn merge_down_combines_layers() {
         let mut d = doc_with_raster();
-        d.layers.push(Layer::solid(2, "Red", Rgba8::new(255, 0, 0, 255)));
+        d.layers
+            .push(Layer::solid(2, "Red", Rgba8::new(255, 0, 0, 255)));
         d.active_layer = 1;
         assert!(merge_down(&mut d));
         assert_eq!(d.layers.len(), 1);
@@ -852,7 +966,13 @@ mod tests {
     fn clone_stamp_copies_pixels() {
         let mut d = doc_with_raster();
         // Copy the red pixel at (1,1) over (8,8).
-        assert!(clone_stamp(&mut d, Point::new(1.0 - 8.0, 1.0 - 8.0), Point::new(8.0, 8.0), 2.0, 1.0));
+        assert!(clone_stamp(
+            &mut d,
+            Point::new(1.0 - 8.0, 1.0 - 8.0),
+            Point::new(8.0, 8.0),
+            2.0,
+            1.0
+        ));
         if let LayerKind::Raster(p) = &d.layers[0].kind {
             let c = p.surface().get(8, 8);
             assert!(c.r > 150 && c.g < 60, "{c:?}");

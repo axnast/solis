@@ -200,7 +200,11 @@ impl Adjustments {
                     let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
                     let maxc = r.max(g).max(b);
                     let minc = r.min(g).min(b);
-                    let sat_now = if maxc > 1e-5 { (maxc - minc) / maxc } else { 0.0 };
+                    let sat_now = if maxc > 1e-5 {
+                        (maxc - minc) / maxc
+                    } else {
+                        0.0
+                    };
                     let vib_boost = 1.0 + vibrance * (1.0 - sat_now);
                     let s = saturation * vib_boost;
                     r = (lum + (r - lum) * s).clamp(0.0, 1.0);
@@ -264,7 +268,7 @@ fn hash_noise(x: u32, y: u32) -> f32 {
 
 /// Simple tone curve LUT application: map each channel through a 256-entry LUT.
 pub fn apply_curve_lut(s: &mut Surface, lut: &[u8; 256]) {
-    for px in s.data.chunks_exact_mut(4) {
+    for px in s.data.as_chunks_mut::<4>().0 {
         px[0] = lut[px[0] as usize];
         px[1] = lut[px[1] as usize];
         px[2] = lut[px[2] as usize];
@@ -298,7 +302,11 @@ fn eval_piecewise(pts: &[(f32, f32)], x: f32) -> f32 {
         let (x0, y0) = w[0];
         let (x1, y1) = w[1];
         if x <= x1 {
-            let t = if (x1 - x0).abs() < 1e-6 { 0.0 } else { (x - x0) / (x1 - x0) };
+            let t = if (x1 - x0).abs() < 1e-6 {
+                0.0
+            } else {
+                (x - x0) / (x1 - x0)
+            };
             return y0 + (y1 - y0) * t;
         }
     }
@@ -326,14 +334,20 @@ mod tests {
     #[test]
     fn exposure_brightens() {
         let s = Surface::filled(2, 2, Rgba8::new(100, 100, 100, 255));
-        let a = Adjustments { exposure: 1.0, ..Default::default() };
+        let a = Adjustments {
+            exposure: 1.0,
+            ..Default::default()
+        };
         let out = a.apply(&s, None);
         assert!(out.get(0, 0).r > 130);
     }
     #[test]
     fn saturation_zero_is_gray() {
         let s = Surface::filled(2, 2, Rgba8::new(200, 50, 50, 255));
-        let a = Adjustments { saturation: -100.0, ..Default::default() };
+        let a = Adjustments {
+            saturation: -100.0,
+            ..Default::default()
+        };
         let out = a.apply(&s, None);
         let c = out.get(0, 0);
         assert!((c.r as i32 - c.g as i32).abs() < 3);

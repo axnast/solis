@@ -21,6 +21,6 @@ pub mod selection;
 pub mod surface;
 pub mod tile;
 
+pub use selection::Selection;
 pub use surface::Surface;
 pub use tile::TiledImage;
-pub use selection::Selection;

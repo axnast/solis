@@ -14,5 +14,5 @@ pub mod render;
 pub mod subtitles;
 pub mod timeline;
 
-pub use timeline::{Clip, MediaRef, Project, Track, TrackKind, Transition};
 pub use ffmpeg::{Ffmpeg, VideoInfo};
+pub use timeline::{Clip, MediaRef, Project, Track, TrackKind, Transition};

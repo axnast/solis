@@ -20,17 +20,45 @@ impl Default for Affine {
 }
 
 impl Affine {
-    pub const IDENTITY: Self = Self { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 };
+    pub const IDENTITY: Self = Self {
+        a: 1.0,
+        b: 0.0,
+        c: 0.0,
+        d: 1.0,
+        e: 0.0,
+        f: 0.0,
+    };
 
     pub const fn translate(tx: f32, ty: f32) -> Self {
-        Self { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: tx, f: ty }
+        Self {
+            a: 1.0,
+            b: 0.0,
+            c: 0.0,
+            d: 1.0,
+            e: tx,
+            f: ty,
+        }
     }
     pub fn scale(sx: f32, sy: f32) -> Self {
-        Self { a: sx, b: 0.0, c: 0.0, d: sy, e: 0.0, f: 0.0 }
+        Self {
+            a: sx,
+            b: 0.0,
+            c: 0.0,
+            d: sy,
+            e: 0.0,
+            f: 0.0,
+        }
     }
     pub fn rotate(rad: f32) -> Self {
         let (s, c) = rad.sin_cos();
-        Self { a: c, b: s, c: -s, d: c, e: 0.0, f: 0.0 }
+        Self {
+            a: c,
+            b: s,
+            c: -s,
+            d: c,
+            e: 0.0,
+            f: 0.0,
+        }
     }
     pub fn rotate_about(rad: f32, center: Point) -> Self {
         Self::translate(center.x, center.y)
@@ -38,7 +66,14 @@ impl Affine {
             .then(Self::translate(-center.x, -center.y))
     }
     pub fn skew(kx: f32, ky: f32) -> Self {
-        Self { a: 1.0, b: ky, c: kx, d: 1.0, e: 0.0, f: 0.0 }
+        Self {
+            a: 1.0,
+            b: ky,
+            c: kx,
+            d: 1.0,
+            e: 0.0,
+            f: 0.0,
+        }
     }
 
     /// Compose: first `self`, then `other`.
@@ -54,7 +89,10 @@ impl Affine {
     }
 
     pub fn apply(self, p: Point) -> Point {
-        Point::new(self.a * p.x + self.c * p.y + self.e, self.b * p.x + self.d * p.y + self.f)
+        Point::new(
+            self.a * p.x + self.c * p.y + self.e,
+            self.b * p.x + self.d * p.y + self.f,
+        )
     }
 
     pub fn apply_vec(self, v: Point) -> Point {

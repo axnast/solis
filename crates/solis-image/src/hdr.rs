@@ -19,7 +19,11 @@ pub fn tonemap(linear: &[f32], width: u32, height: u32, exposure: f32) -> Surfac
             let mapped = v / (1.0 + v);
             rgb[c] = linear_to_srgb(mapped.clamp(0.0, 1.0));
         }
-        out.set(i as u32 % width, i as u32 / width, Rgba8::from_f32(rgb[0], rgb[1], rgb[2], 1.0));
+        out.set(
+            i as u32 % width,
+            i as u32 / width,
+            Rgba8::from_f32(rgb[0], rgb[1], rgb[2], 1.0),
+        );
     }
     out
 }
@@ -75,10 +79,7 @@ pub fn encode_exr(s: &Surface) -> Result<Vec<u8>> {
             ));
         }
     }
-    let image = Image::from_channels(
-        (w, h),
-        SpecificChannels::rgb(|Vec2(x, y)| rgb[y * w + x]),
-    );
+    let image = Image::from_channels((w, h), SpecificChannels::rgb(|Vec2(x, y)| rgb[y * w + x]));
     let mut out = Cursor::new(Vec::new());
     image
         .write()
@@ -117,11 +118,18 @@ pub fn decode_hdr(bytes: &[u8]) -> Result<Surface> {
     let data = &rest[nl + 1..];
     let n = (width * height) as usize;
     if data.len() < n * 4 {
-        return Err(SolisError::unsupported("HDR RLE-compressed scanlines are not supported"));
+        return Err(SolisError::unsupported(
+            "HDR RLE-compressed scanlines are not supported",
+        ));
     }
     let mut linear = vec![0f32; n * 3];
     for i in 0..n {
-        let (r, g, b, e) = (data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]);
+        let (r, g, b, e) = (
+            data[i * 4],
+            data[i * 4 + 1],
+            data[i * 4 + 2],
+            data[i * 4 + 3],
+        );
         if e == 0 {
             continue;
         }

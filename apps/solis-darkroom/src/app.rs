@@ -6,8 +6,8 @@
 use crate::catalog::{Catalog, ColorLabel, Filter, Flag, Photo, SortOrder};
 use crate::develop::DevelopSettings;
 use crate::export::{ExportSettings, ExportWorker};
-use crate::preview::{PreviewBudget, PreviewWorker, ProofCache, ProofKind, ProofKey};
 use crate::presets::PresetStore;
+use crate::preview::{PreviewBudget, PreviewWorker, ProofCache, ProofKey, ProofKind};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -311,7 +311,12 @@ impl DarkroomState {
     pub fn target_ids(&self) -> Vec<u64> {
         if self.selection.len() > 1 {
             let mut v: Vec<u64> = self.selection.iter().copied().collect();
-            v.sort_by_key(|id| self.visible.iter().position(|x| x == id).unwrap_or(usize::MAX));
+            v.sort_by_key(|id| {
+                self.visible
+                    .iter()
+                    .position(|x| x == id)
+                    .unwrap_or(usize::MAX)
+            });
             v
         } else if let Some(c) = self.current {
             vec![c]
@@ -348,7 +353,10 @@ impl DarkroomState {
     }
 
     pub fn cycle_label(&mut self) -> usize {
-        let current = self.current_photo().map(|p| p.label).unwrap_or(ColorLabel::None);
+        let current = self
+            .current_photo()
+            .map(|p| p.label)
+            .unwrap_or(ColorLabel::None);
         self.set_label(current.next())
     }
 
@@ -504,7 +512,12 @@ impl DarkroomState {
             ProofKind::Original => DevelopSettings::default(),
             _ => p.develop.clone(),
         };
-        Some(ProofKey::new(p.id, &settings, kind.max_dim(self.prefs.preview.long_edge), kind))
+        Some(ProofKey::new(
+            p.id,
+            &settings,
+            kind.max_dim(self.prefs.preview.long_edge),
+            kind,
+        ))
     }
 
     /// The proof key *and* the settings blob that must be applied to build it. Used by
@@ -515,13 +528,23 @@ impl DarkroomState {
             ProofKind::Original => DevelopSettings::default(),
             _ => p.develop.clone(),
         };
-        let key = ProofKey::new(p.id, &settings, kind.max_dim(self.prefs.preview.long_edge), kind);
+        let key = ProofKey::new(
+            p.id,
+            &settings,
+            kind.max_dim(self.prefs.preview.long_edge),
+            kind,
+        );
         Some((key, settings))
     }
 
     pub fn thumb_key(&self, id: u64) -> Option<ProofKey> {
         let p = self.catalog.get(id)?;
-        Some(ProofKey::new(id, &p.develop, ProofKind::Thumb.max_dim(self.prefs.preview.long_edge), ProofKind::Thumb))
+        Some(ProofKey::new(
+            id,
+            &p.develop,
+            ProofKind::Thumb.max_dim(self.prefs.preview.long_edge),
+            ProofKind::Thumb,
+        ))
     }
 
     pub fn sort_by(&mut self, order: SortOrder) {
@@ -548,7 +571,11 @@ mod tests {
         let mut s = DarkroomState::new(Preferences::default());
         for i in 0..n {
             s.catalog
-                .import_file(&PathBuf::from(format!("C:/shots/{i:02}.jpg")), CaptureMeta::default(), 0)
+                .import_file(
+                    &PathBuf::from(format!("C:/shots/{i:02}.jpg")),
+                    CaptureMeta::default(),
+                    0,
+                )
                 .unwrap();
         }
         s.refresh_visible();
@@ -584,10 +611,18 @@ mod tests {
         // Shift+arrow extends from the anchor (the current photo after a plain step).
         s.step_extend(1);
         assert_eq!(s.current, Some(ids[2]));
-        assert_eq!(s.selection.len(), 2, "first shift-arrow covers anchor..=current");
+        assert_eq!(
+            s.selection.len(),
+            2,
+            "first shift-arrow covers anchor..=current"
+        );
         s.step_extend(1);
         assert_eq!(s.current, Some(ids[3]));
-        assert_eq!(s.selection.len(), 3, "repeated shift-arrows keep growing the range");
+        assert_eq!(
+            s.selection.len(),
+            3,
+            "repeated shift-arrows keep growing the range"
+        );
         assert!(s.step(-1));
         assert_eq!(s.current, Some(ids[2]));
         // Clamped at the edges.
@@ -618,14 +653,26 @@ mod tests {
         let mut s = state_with(3);
         s.select_all_visible();
         s.set_rating(4);
-        assert!(s.visible.iter().all(|id| s.catalog.get(*id).unwrap().rating == 4));
+        assert!(s
+            .visible
+            .iter()
+            .all(|id| s.catalog.get(*id).unwrap().rating == 4));
         s.set_flag(Flag::Pick);
-        assert!(s.visible.iter().all(|id| s.catalog.get(*id).unwrap().flag == Flag::Pick));
+        assert!(s
+            .visible
+            .iter()
+            .all(|id| s.catalog.get(*id).unwrap().flag == Flag::Pick));
         s.toggle_flag();
         assert_eq!(s.target_ids().len(), 3);
-        assert!(s.visible.iter().all(|id| s.catalog.get(*id).unwrap().flag == Flag::None));
+        assert!(s
+            .visible
+            .iter()
+            .all(|id| s.catalog.get(*id).unwrap().flag == Flag::None));
         s.set_label(ColorLabel::Purple);
-        assert!(s.visible.iter().all(|id| s.catalog.get(*id).unwrap().label == ColorLabel::Purple));
+        assert!(s
+            .visible
+            .iter()
+            .all(|id| s.catalog.get(*id).unwrap().label == ColorLabel::Purple));
         s.cycle_label();
         assert_eq!(s.current_photo().unwrap().label, ColorLabel::None);
     }
@@ -643,7 +690,10 @@ mod tests {
         s.select_only(ids[1]);
         assert_eq!(s.paste_develop(), 1);
         assert!((s.catalog.get(ids[1]).unwrap().develop.exposure - 1.2).abs() < 1e-6);
-        assert_eq!(s.catalog.get(ids[1]).unwrap().develop.hsl.green.saturation, 20.0);
+        assert_eq!(
+            s.catalog.get(ids[1]).unwrap().develop.hsl.green.saturation,
+            20.0
+        );
 
         // Sync: the focused photo is the source, the rest of the selection are targets.
         // Ctrl-click moves focus to the clicked photo, so build the selection first and
@@ -652,13 +702,21 @@ mod tests {
         s.toggle_select(ids[0]);
         s.toggle_select(ids[1]);
         assert_eq!(s.selection.len(), 3);
-        assert_eq!(s.current, Some(ids[1]), "the last toggled photo holds focus");
+        assert_eq!(
+            s.current,
+            Some(ids[1]),
+            "the last toggled photo holds focus"
+        );
         s.edit_develop(|d| d.contrast = 33.0);
         let n = s.sync_to_selection();
         assert_eq!(n, 2, "sync must skip the source photo");
         assert_eq!(s.catalog.get(ids[0]).unwrap().develop.contrast, 33.0);
         assert_eq!(s.catalog.get(ids[2]).unwrap().develop.contrast, 33.0);
-        assert_eq!(s.catalog.get(ids[1]).unwrap().develop.contrast, 33.0, "source keeps its own settings");
+        assert_eq!(
+            s.catalog.get(ids[1]).unwrap().develop.contrast,
+            33.0,
+            "source keeps its own settings"
+        );
     }
 
     #[test]
@@ -703,12 +761,18 @@ mod tests {
         let after = s.canvas_key(ProofKind::Standard).unwrap();
         let original = s.canvas_key(ProofKind::Original).unwrap();
         assert_eq!(original.kind, ProofKind::Original);
-        assert_eq!(original.settings_hash, after.settings_hash, "an unedited photo has the same hash; only the kind differs");
+        assert_eq!(
+            original.settings_hash, after.settings_hash,
+            "an unedited photo has the same hash; only the kind differs"
+        );
         assert_ne!(original.kind, after.kind);
 
         s.edit_develop(|d| d.exposure = 2.0);
         let edited = s.canvas_key(ProofKind::Standard).unwrap();
-        assert_ne!(edited.settings_hash, after.settings_hash, "slider move must invalidate the proof");
+        assert_ne!(
+            edited.settings_hash, after.settings_hash,
+            "slider move must invalidate the proof"
+        );
         assert_eq!(edited.max_dim, s.prefs.preview.long_edge.max(256));
         // The "before" key is independent of the develop stack.
         let original_after_edit = s.canvas_key(ProofKind::Original).unwrap();
@@ -742,7 +806,14 @@ mod tests {
 
     #[test]
     fn preferences_are_clamped_on_load() {
-        let p = Preferences { grid_columns: 99, preview: PreviewBudget { long_edge: 10, cache_mb: 1 }, ..Default::default() };
+        let p = Preferences {
+            grid_columns: 99,
+            preview: PreviewBudget {
+                long_edge: 10,
+                cache_mb: 1,
+            },
+            ..Default::default()
+        };
         let p = p.sanitized();
         assert_eq!(p.grid_columns, 8);
         assert_eq!(p.preview.long_edge, 1600);

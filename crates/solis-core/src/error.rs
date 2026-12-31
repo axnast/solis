@@ -73,7 +73,10 @@ pub fn write_file_atomic(path: &std::path::Path, data: &[u8]) -> Result<()> {
         }
     }
     let tmp: PathBuf = {
-        let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+        let mut name = path
+            .file_name()
+            .map(|n| n.to_os_string())
+            .unwrap_or_default();
         name.push(".solis-tmp");
         path.with_file_name(name)
     };

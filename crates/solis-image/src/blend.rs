@@ -25,7 +25,7 @@ pub fn apply_layer_mask(surface: &mut Surface, mask: &[u8]) {
     if mask.len() != surface.len_pixels() {
         return;
     }
-    for (i, px) in surface.data.chunks_exact_mut(4).enumerate() {
+    for (i, px) in surface.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         px[3] = ((px[3] as u32 * mask[i] as u32) / 255) as u8;
     }
 }
@@ -33,7 +33,7 @@ pub fn apply_layer_mask(surface: &mut Surface, mask: &[u8]) {
 /// Convert a surface to premultiplied RGBA8 (for GPU upload paths).
 pub fn premultiply(s: &Surface) -> Vec<u8> {
     let mut out = s.data.clone();
-    for px in out.chunks_exact_mut(4) {
+    for px in out.as_chunks_mut::<4>().0 {
         let a = px[3] as u32;
         px[0] = ((px[0] as u32 * a + 127) / 255) as u8;
         px[1] = ((px[1] as u32 * a + 127) / 255) as u8;

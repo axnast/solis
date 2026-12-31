@@ -33,13 +33,24 @@ pub fn search_text(path: &Path, query: &str, max_hits: usize) -> Result<Vec<Sear
         return Ok(hits);
     }
     for p in pages {
-        let Ok(text) = doc.extract_text(&[p]) else { continue };
+        let Ok(text) = doc.extract_text(&[p]) else {
+            continue;
+        };
         let hay = text.to_lowercase();
         let mut start = 0;
         while let Some(pos) = hay[start..].find(&needle) {
             let abs = start + pos;
-            let ctx_start = text[..abs].char_indices().rev().nth(30).map(|(i, _)| i).unwrap_or(0);
-            let ctx_end = text[abs..].char_indices().nth(60).map(|(i, _)| abs + i).unwrap_or(text.len());
+            let ctx_start = text[..abs]
+                .char_indices()
+                .rev()
+                .nth(30)
+                .map(|(i, _)| i)
+                .unwrap_or(0);
+            let ctx_end = text[abs..]
+                .char_indices()
+                .nth(60)
+                .map(|(i, _)| abs + i)
+                .unwrap_or(text.len());
             hits.push(SearchHit {
                 page: p,
                 offset: abs,
@@ -67,7 +78,13 @@ mod tests {
         let mut b = PdfBuilder::new(300.0, 200.0);
         b.text(10.0, 100.0, 12.0, PdfFont::Helvetica, "The quick brown fox");
         b.new_page(300.0, 200.0);
-        b.text(10.0, 100.0, 12.0, PdfFont::Helvetica, "jumps over the lazy dog");
+        b.text(
+            10.0,
+            100.0,
+            12.0,
+            PdfFont::Helvetica,
+            "jumps over the lazy dog",
+        );
         let dir = std::env::temp_dir().join(format!("solis-pdf-text-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("s.pdf");

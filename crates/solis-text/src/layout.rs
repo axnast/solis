@@ -156,9 +156,15 @@ pub fn layout_text(
             } else {
                 format!("{current} {word}")
             };
-            let w = shape_line(font_data.clone(), face_index, &candidate, style.size, style.letter_spacing)
-                .map(|r| r.width)
-                .unwrap_or(0.0);
+            let w = shape_line(
+                font_data.clone(),
+                face_index,
+                &candidate,
+                style.size,
+                style.letter_spacing,
+            )
+            .map(|r| r.width)
+            .unwrap_or(0.0);
             if w <= max_width || current.is_empty() {
                 current = candidate;
             } else {
@@ -175,7 +181,13 @@ pub fn layout_text(
     let mut runs = Vec::new();
     let mut max_line_w = 0.0f32;
     for (i, line) in lines.iter().enumerate() {
-        if let Some(mut run) = shape_line(font_data.clone(), face_index, line, style.size, style.letter_spacing) {
+        if let Some(mut run) = shape_line(
+            font_data.clone(),
+            face_index,
+            line,
+            style.size,
+            style.letter_spacing,
+        ) {
             let dx = match style.align {
                 TextAlign::Left | TextAlign::Justify => 0.0,
                 TextAlign::Center => (max_width - run.width) / 2.0,
@@ -191,7 +203,11 @@ pub fn layout_text(
         }
     }
     let height = lines.len() as f32 * line_step;
-    let width = if max_width > 0.0 { max_width } else { max_line_w };
+    let width = if max_width > 0.0 {
+        max_width
+    } else {
+        max_line_w
+    };
     TextLayout {
         runs,
         bounds: Rect::new(0.0, 0.0, width, height),
@@ -200,7 +216,13 @@ pub fn layout_text(
 }
 
 /// Measure a single line's width without rasterizing.
-pub fn measure_line(font_data: Arc<Vec<u8>>, face_index: u32, text: &str, size: f32, letter_spacing: f32) -> f32 {
+pub fn measure_line(
+    font_data: Arc<Vec<u8>>,
+    face_index: u32,
+    text: &str,
+    size: f32,
+    letter_spacing: f32,
+) -> f32 {
     shape_line(font_data, face_index, text, size, letter_spacing)
         .map(|r| r.width)
         .unwrap_or(0.0)

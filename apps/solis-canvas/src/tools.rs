@@ -137,12 +137,19 @@ impl Tool {
     pub fn is_selection(self) -> bool {
         matches!(
             self,
-            Tool::RectSelect | Tool::EllipseSelect | Tool::Lasso | Tool::PolySelect | Tool::MagicWand
+            Tool::RectSelect
+                | Tool::EllipseSelect
+                | Tool::Lasso
+                | Tool::PolySelect
+                | Tool::MagicWand
         )
     }
 
     pub fn paints(self) -> bool {
-        matches!(self, Tool::Brush | Tool::Eraser | Tool::Clone | Tool::Healing)
+        matches!(
+            self,
+            Tool::Brush | Tool::Eraser | Tool::Clone | Tool::Healing
+        )
     }
 }
 
@@ -216,32 +223,74 @@ impl GradientSettings {
                 (0.5, Rgba8::new(40, 150, 190, 255)),
                 (1.0, Rgba8::new(220, 245, 250, 255)),
             ],
-            "Transparency" => vec![(0.0, Rgba8::new(0, 0, 0, 255)), (1.0, Rgba8::new(0, 0, 0, 0))],
+            "Transparency" => vec![
+                (0.0, Rgba8::new(0, 0, 0, 255)),
+                (1.0, Rgba8::new(0, 0, 0, 0)),
+            ],
             _ => vec![(0.0, Rgba8::WHITE), (1.0, Rgba8::BLACK)],
         };
-        Self { stops, radial: false, reverse: false }
+        Self {
+            stops,
+            radial: false,
+            reverse: false,
+        }
     }
 
-    pub const PRESETS: [&'static str; 5] =
-        ["Black to white", "Foreground to background", "Sunset", "Ocean", "Transparency"];
+    pub const PRESETS: [&'static str; 5] = [
+        "Black to white",
+        "Foreground to background",
+        "Sunset",
+        "Ocean",
+        "Transparency",
+    ];
 }
 
 /// In-progress pointer gesture.
 #[derive(Debug, Clone)]
 pub enum Gesture {
     None,
-    Rect { start: Point, current: Point },
-    Ellipse { start: Point, current: Point },
-    Lasso { points: Vec<Point> },
-    Poly { points: Vec<Point>, current: Point },
-    Gradient { start: Point, current: Point },
-    Crop { start: Point, current: Point },
-    Stroke { last: Point },
+    Rect {
+        start: Point,
+        current: Point,
+    },
+    Ellipse {
+        start: Point,
+        current: Point,
+    },
+    Lasso {
+        points: Vec<Point>,
+    },
+    Poly {
+        points: Vec<Point>,
+        current: Point,
+    },
+    Gradient {
+        start: Point,
+        current: Point,
+    },
+    Crop {
+        start: Point,
+        current: Point,
+    },
+    Stroke {
+        last: Point,
+    },
     /// Clone source offset captured on Alt+click.
-    CloneSource { offset: Point },
-    Text { start: Point },
-    Shape { start: Point, current: Point },
-    Transform { start: Point, current: Point, layer_offset: [i32; 2] },
+    CloneSource {
+        offset: Point,
+    },
+    Text {
+        start: Point,
+    },
+    Shape {
+        start: Point,
+        current: Point,
+    },
+    Transform {
+        start: Point,
+        current: Point,
+        layer_offset: [i32; 2],
+    },
 }
 
 impl Gesture {
@@ -335,7 +384,9 @@ pub fn magic_wand(surface: &Surface, seed: Point, tolerance: f32) -> Selection {
     let tol = (tolerance.clamp(0.0, 1.0)) * 1.732;
     let limit = |c: solis_color::Rgba8| -> bool {
         let v = c.to_f32();
-        let d = ((v[0] - target[0]).powi(2) + (v[1] - target[1]).powi(2) + (v[2] - target[2]).powi(2)).sqrt();
+        let d =
+            ((v[0] - target[0]).powi(2) + (v[1] - target[1]).powi(2) + (v[2] - target[2]).powi(2))
+                .sqrt();
         d <= tol
     };
     // Scanline flood fill with an explicit stack (no recursion: bounded memory).
@@ -381,14 +432,41 @@ mod tests {
     fn selection_modes_combine() {
         let doc = 10;
         let existing = Selection::rect(doc, doc, Rect::new(0.0, 0.0, 5.0, 5.0));
-        let g = Gesture::Rect { start: Point::new(2.0, 2.0), current: Point::new(8.0, 8.0) };
-        let add = gesture_selection(&g, Tool::RectSelect, SelectMode::Add, Some(&existing), doc, doc).unwrap();
+        let g = Gesture::Rect {
+            start: Point::new(2.0, 2.0),
+            current: Point::new(8.0, 8.0),
+        };
+        let add = gesture_selection(
+            &g,
+            Tool::RectSelect,
+            SelectMode::Add,
+            Some(&existing),
+            doc,
+            doc,
+        )
+        .unwrap();
         assert_eq!(add.at(0, 0), 255);
         assert_eq!(add.at(7, 7), 255);
-        let sub = gesture_selection(&g, Tool::RectSelect, SelectMode::Subtract, Some(&existing), doc, doc).unwrap();
+        let sub = gesture_selection(
+            &g,
+            Tool::RectSelect,
+            SelectMode::Subtract,
+            Some(&existing),
+            doc,
+            doc,
+        )
+        .unwrap();
         assert_eq!(sub.at(0, 0), 255);
         assert_eq!(sub.at(3, 3), 0);
-        let inter = gesture_selection(&g, Tool::RectSelect, SelectMode::Intersect, Some(&existing), doc, doc).unwrap();
+        let inter = gesture_selection(
+            &g,
+            Tool::RectSelect,
+            SelectMode::Intersect,
+            Some(&existing),
+            doc,
+            doc,
+        )
+        .unwrap();
         assert_eq!(inter.at(3, 3), 255);
         assert_eq!(inter.at(7, 7), 0);
     }

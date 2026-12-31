@@ -15,8 +15,7 @@ pub struct InstalledPlugin {
 
 impl InstalledPlugin {
     pub fn load(&self) -> Result<PluginInstance> {
-        PluginInstance::load_from_dir(&self.dir)
-            .map_err(|e| SolisError::other(e.to_string()))
+        PluginInstance::load_from_dir(&self.dir).map_err(|e| SolisError::other(e.to_string()))
     }
 }
 
@@ -34,7 +33,8 @@ impl PluginRegistry {
 
     /// Add the default per-user plugin directory for an application.
     pub fn with_default_root(mut self, app: &str) -> Self {
-        self.roots.push(solis_core::settings::config_dir(app).join("plugins"));
+        self.roots
+            .push(solis_core::settings::config_dir(app).join("plugins"));
         self
     }
 
@@ -46,7 +46,9 @@ impl PluginRegistry {
     pub fn scan(&mut self) -> usize {
         self.plugins.clear();
         for root in &self.roots {
-            let Ok(rd) = std::fs::read_dir(root) else { continue };
+            let Ok(rd) = std::fs::read_dir(root) else {
+                continue;
+            };
             for entry in rd.flatten() {
                 let dir = entry.path();
                 if !dir.is_dir() {
@@ -62,7 +64,12 @@ impl PluginRegistry {
                 {
                     Ok(manifest) => {
                         let enabled = !dir.join(".disabled").exists();
-                        self.plugins.push(InstalledPlugin { dir, manifest, enabled, error: None });
+                        self.plugins.push(InstalledPlugin {
+                            dir,
+                            manifest,
+                            enabled,
+                            error: None,
+                        });
                     }
                     Err(e) => self.plugins.push(InstalledPlugin {
                         dir,
@@ -85,7 +92,8 @@ impl PluginRegistry {
                 }
             }
         }
-        self.plugins.sort_by(|a, b| a.manifest.name.cmp(&b.manifest.name));
+        self.plugins
+            .sort_by(|a, b| a.manifest.name.cmp(&b.manifest.name));
         self.plugins.len()
     }
 

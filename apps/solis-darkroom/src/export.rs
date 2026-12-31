@@ -102,7 +102,11 @@ impl ExportSettings {
 /// Path separators and characters that are illegal in Windows file names are
 /// replaced with `_` so the result is always a single, valid file name.
 pub fn render_filename(pattern: &str, source_stem: &str, index: usize, rating: u8) -> String {
-    let pattern = if pattern.trim().is_empty() { "{name}-{index}" } else { pattern };
+    let pattern = if pattern.trim().is_empty() {
+        "{name}-{index}"
+    } else {
+        pattern
+    };
     let mut name = pattern
         .replace("{name}", source_stem)
         .replace("{index}", &index.to_string())
@@ -171,13 +175,18 @@ pub fn apply_resize(surface: Surface, max_long_edge: u32) -> Surface {
 }
 
 /// Render and encode one photo without writing it to disk. Returns (bytes, (w, h)).
-pub fn render_export(path: &Path, settings: &DevelopSettings, opts: &ExportSettings) -> Result<(Vec<u8>, (u32, u32)), String> {
+pub fn render_export(
+    path: &Path,
+    settings: &DevelopSettings,
+    opts: &ExportSettings,
+) -> Result<(Vec<u8>, (u32, u32)), String> {
     let opts = opts.sanitized();
     let (original, _) = library::load_original(path, 0.0, 0.0, 0.0)?;
     let developed = settings.apply(&original);
     let final_surface = apply_resize(developed, opts.max_long_edge);
     let dims = (final_surface.width, final_surface.height);
-    let bytes = codec::encode(&final_surface, opts.format.codec_format(), opts.quality).map_err(|e| e.to_string())?;
+    let bytes = codec::encode(&final_surface, opts.format.codec_format(), opts.quality)
+        .map_err(|e| e.to_string())?;
     Ok((bytes, dims))
 }
 
@@ -235,17 +244,26 @@ pub fn run_export<F: FnMut(usize, usize) -> bool>(
     }
     if let Err(e) = std::fs::create_dir_all(&opts.output_dir) {
         summary.failed = total;
-        summary.errors.push(format!("cannot create {}: {e}", opts.output_dir.display()));
+        summary
+            .errors
+            .push(format!("cannot create {}: {e}", opts.output_dir.display()));
         return summary;
     }
     for (i, item) in items.iter().enumerate() {
         if !progress(i, total) {
             summary.failed += total - i;
-            summary.errors.push(format!("cancelled after {i} of {total} file(s)"));
+            summary
+                .errors
+                .push(format!("cancelled after {i} of {total} file(s)"));
             return summary;
         }
         let stem = render_filename(&opts.filename_pattern, &item.stem, i + 1, item.rating);
-        let out_path = unique_output_path(&opts.output_dir, &stem, opts.format.extension(), opts.overwrite);
+        let out_path = unique_output_path(
+            &opts.output_dir,
+            &stem,
+            opts.format.extension(),
+            opts.overwrite,
+        );
         match render_export(&item.path, &item.settings, &opts) {
             Ok((bytes, (_w, _h))) => {
                 if let Err(e) = std::fs::write(&out_path, &bytes) {
@@ -293,19 +311,30 @@ impl ExportWorker {
         let cancel = Arc::new(Mutex::new(false));
         let cancel_thread = cancel.clone();
         let total = items.len();
-        let _ = std::thread::Builder::new().name("solis-darkroom-export".into()).spawn(move || {
-            let mut reported = 0usize;
-            let summary = run_export(&items, &opts, |done, total| {
-                if done != reported {
-                    reported = done;
-                    let _ = tx.send(ExportEvent::Progress { done, total });
-                }
-                !cancel_thread.lock().map(|c| *c).unwrap_or(false)
+        let _ = std::thread::Builder::new()
+            .name("solis-darkroom-export".into())
+            .spawn(move || {
+                let mut reported = 0usize;
+                let summary = run_export(&items, &opts, |done, total| {
+                    if done != reported {
+                        reported = done;
+                        let _ = tx.send(ExportEvent::Progress { done, total });
+                    }
+                    !cancel_thread.lock().map(|c| *c).unwrap_or(false)
+                });
+                let _ = tx.send(ExportEvent::Progress {
+                    done: summary.succeeded,
+                    total,
+                });
+                let _ = tx.send(ExportEvent::Finished(Box::new(summary)));
             });
-            let _ = tx.send(ExportEvent::Progress { done: summary.succeeded, total });
-            let _ = tx.send(ExportEvent::Finished(Box::new(summary)));
-        });
-        Self { rx, cancel, done: 0, total, finished: false }
+        Self {
+            rx,
+            cancel,
+            done: 0,
+            total,
+            finished: false,
+        }
     }
 
     /// Drain pending progress events; returns the summary once finished.
@@ -347,7 +376,8 @@ mod tests {
     use solis_color::Rgba8;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("solis-darkroom-exp-{tag}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("solis-darkroom-exp-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -355,10 +385,24 @@ mod tests {
 
     #[test]
     fn filename_pattern_tokens() {
-        assert_eq!(render_filename("{name}-{index}", "DSC_0042", 3, 4), "DSC_0042-3");
-        assert_eq!(render_filename("{index}_{name}", "beach", 12, 0), "12_beach");
-        assert_eq!(render_filename("out/{name}", "beach", 1, 2), "out_beach", "path separators must be sanitised");
-        assert_eq!(render_filename("star{rating}-{name}", "x", 1, 9), "star5-x", "rating is clamped to 5");
+        assert_eq!(
+            render_filename("{name}-{index}", "DSC_0042", 3, 4),
+            "DSC_0042-3"
+        );
+        assert_eq!(
+            render_filename("{index}_{name}", "beach", 12, 0),
+            "12_beach"
+        );
+        assert_eq!(
+            render_filename("out/{name}", "beach", 1, 2),
+            "out_beach",
+            "path separators must be sanitised"
+        );
+        assert_eq!(
+            render_filename("star{rating}-{name}", "x", 1, 9),
+            "star5-x",
+            "rating is clamped to 5"
+        );
     }
 
     #[test]
@@ -370,7 +414,10 @@ mod tests {
 
     #[test]
     fn illegal_filename_characters_are_replaced() {
-        assert_eq!(sanitize_filename("a<b>c:d\"e/f\\g|h?i*j"), "a_b_c_d_e_f_g_h_i_j");
+        assert_eq!(
+            sanitize_filename("a<b>c:d\"e/f\\g|h?i*j"),
+            "a_b_c_d_e_f_g_h_i_j"
+        );
         assert_eq!(sanitize_filename("trailing...  "), "trailing");
         assert_eq!(sanitize_filename("   "), "untitled");
     }
@@ -403,11 +450,19 @@ mod tests {
 
     #[test]
     fn export_settings_are_sanitized() {
-        let s = ExportSettings { quality: 0, filename_pattern: "".into(), ..Default::default() };
+        let s = ExportSettings {
+            quality: 0,
+            filename_pattern: "".into(),
+            ..Default::default()
+        };
         let s = s.sanitized();
         assert_eq!(s.quality, 1);
         assert_eq!(s.filename_pattern, "{name}-{index}");
-        let s2 = ExportSettings { quality: 250, ..Default::default() }.sanitized();
+        let s2 = ExportSettings {
+            quality: 250,
+            ..Default::default()
+        }
+        .sanitized();
         assert_eq!(s2.quality, 100);
     }
 
@@ -430,8 +485,18 @@ mod tests {
         std::fs::create_dir_all(&src_dir).unwrap();
         let a = src_dir.join("alpha.png");
         let b = src_dir.join("beta.png");
-        codec::save(&Surface::filled(120, 80, Rgba8::new(100, 100, 100, 255)), &a, 100).unwrap();
-        codec::save(&Surface::filled(60, 60, Rgba8::new(200, 50, 50, 255)), &b, 100).unwrap();
+        codec::save(
+            &Surface::filled(120, 80, Rgba8::new(100, 100, 100, 255)),
+            &a,
+            100,
+        )
+        .unwrap();
+        codec::save(
+            &Surface::filled(60, 60, Rgba8::new(200, 50, 50, 255)),
+            &b,
+            100,
+        )
+        .unwrap();
 
         let mut catalog = Catalog::default();
         let id_a = catalog.import_file(&a, Default::default(), 0).unwrap();
@@ -464,15 +529,26 @@ mod tests {
         assert!(out_a.exists() && out_b.exists());
         assert_eq!(summary.outputs, vec![out_a.clone(), out_b.clone()]);
         let meta_a = std::fs::metadata(&out_a).unwrap().len() as usize;
-        assert_eq!(summary.total_bytes as usize, meta_a + std::fs::metadata(&out_b).unwrap().len() as usize);
+        assert_eq!(
+            summary.total_bytes as usize,
+            meta_a + std::fs::metadata(&out_b).unwrap().len() as usize
+        );
 
         // Resized to 60px long edge and exposure applied to alpha only.
         let dec_a = codec::load(&out_a).unwrap();
         assert_eq!((dec_a.width, dec_a.height), (60, 40));
-        assert!(dec_a.get(10, 10).r > 130, "exposure must be baked into the export, got {:?}", dec_a.get(10, 10));
+        assert!(
+            dec_a.get(10, 10).r > 130,
+            "exposure must be baked into the export, got {:?}",
+            dec_a.get(10, 10)
+        );
         let dec_b = codec::load(&out_b).unwrap();
         assert_eq!((dec_b.width, dec_b.height), (60, 60));
-        assert_eq!(dec_b.get(5, 5).r, 200, "untouched photo must keep its pixels");
+        assert_eq!(
+            dec_b.get(5, 5).r,
+            200,
+            "untouched photo must keep its pixels"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -480,19 +556,37 @@ mod tests {
     fn run_export_supports_jpeg_and_tiff() {
         let dir = temp_dir("formats");
         let src = dir.join("pic.png");
-        codec::save(&Surface::filled(40, 30, Rgba8::new(90, 140, 200, 255)), &src, 100).unwrap();
+        codec::save(
+            &Surface::filled(40, 30, Rgba8::new(90, 140, 200, 255)),
+            &src,
+            100,
+        )
+        .unwrap();
         let mut catalog = Catalog::default();
         let id = catalog.import_file(&src, Default::default(), 0).unwrap();
         let items = collect_items(&catalog, &[id]);
 
         for fmt in [ExportFormat::Jpeg, ExportFormat::Tiff] {
             let out_dir = dir.join(fmt.extension());
-            let opts = ExportSettings { format: fmt, output_dir: out_dir.clone(), overwrite: true, quality: 80, ..Default::default() };
+            let opts = ExportSettings {
+                format: fmt,
+                output_dir: out_dir.clone(),
+                overwrite: true,
+                quality: 80,
+                ..Default::default()
+            };
             let summary = run_export(&items, &opts, |_, _| true);
-            assert_eq!(summary.succeeded, 1, "{:?} errors: {:?}", fmt, summary.errors);
+            assert_eq!(
+                summary.succeeded, 1,
+                "{:?} errors: {:?}",
+                fmt, summary.errors
+            );
             let p = out_dir.join(format!("pic-1.{}", fmt.extension()));
             assert!(p.exists());
-            assert!(std::fs::metadata(&p).unwrap().len() > 50, "output should contain real encoded bytes");
+            assert!(
+                std::fs::metadata(&p).unwrap().len() > 50,
+                "output should contain real encoded bytes"
+            );
             let back = codec::load(&p).unwrap();
             assert_eq!((back.width, back.height), (40, 30));
         }
@@ -506,9 +600,16 @@ mod tests {
         codec::save(&Surface::filled(20, 20, Rgba8::WHITE), &good, 100).unwrap();
         let mut catalog = Catalog::default();
         let a = catalog.import_file(&good, Default::default(), 0).unwrap();
-        let b = catalog.import_file(&dir.join("gone.png"), Default::default(), 0).unwrap();
+        let b = catalog
+            .import_file(&dir.join("gone.png"), Default::default(), 0)
+            .unwrap();
         let items = collect_items(&catalog, &[a, b]);
-        let opts = ExportSettings { format: ExportFormat::Png, output_dir: dir.join("out"), overwrite: true, ..Default::default() };
+        let opts = ExportSettings {
+            format: ExportFormat::Png,
+            output_dir: dir.join("out"),
+            overwrite: true,
+            ..Default::default()
+        };
         let summary = run_export(&items, &opts, |_, _| true);
         assert_eq!(summary.succeeded, 1);
         assert_eq!(summary.failed, 1);
@@ -530,16 +631,31 @@ mod tests {
                 settings: DevelopSettings::default(),
             });
         }
-        let opts = ExportSettings { format: ExportFormat::Png, output_dir: dir.join("out"), overwrite: true, ..Default::default() };
+        let opts = ExportSettings {
+            format: ExportFormat::Png,
+            output_dir: dir.join("out"),
+            overwrite: true,
+            ..Default::default()
+        };
         let mut calls = 0;
         let summary = run_export(&items, &opts, |done, _total| {
             calls += 1;
             // Allow the first file, then stop.
             done == 0
         });
-        assert_eq!(summary.succeeded, 1, "only the file before the cancel is written");
-        assert_eq!(summary.failed, 3, "the remaining files are reported as not exported");
-        assert!(summary.errors.iter().any(|e| e.contains("cancelled")), "errors: {:?}", summary.errors);
+        assert_eq!(
+            summary.succeeded, 1,
+            "only the file before the cancel is written"
+        );
+        assert_eq!(
+            summary.failed, 3,
+            "the remaining files are reported as not exported"
+        );
+        assert!(
+            summary.errors.iter().any(|e| e.contains("cancelled")),
+            "errors: {:?}",
+            summary.errors
+        );
         assert_eq!(calls, 2);
         assert_eq!(std::fs::read_dir(dir.join("out")).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&dir);
@@ -563,7 +679,12 @@ mod tests {
     fn background_worker_exports_and_reports_summary() {
         let dir = temp_dir("worker");
         let src = dir.join("w.png");
-        codec::save(&Surface::filled(50, 40, Rgba8::new(10, 200, 30, 255)), &src, 100).unwrap();
+        codec::save(
+            &Surface::filled(50, 40, Rgba8::new(10, 200, 30, 255)),
+            &src,
+            100,
+        )
+        .unwrap();
         let mut catalog = Catalog::default();
         let id = catalog.import_file(&src, Default::default(), 0).unwrap();
         let items = collect_items(&catalog, &[id]);

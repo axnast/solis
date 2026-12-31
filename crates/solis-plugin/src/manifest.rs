@@ -74,7 +74,8 @@ fn default_memory() -> usize {
 
 impl Manifest {
     pub fn parse(json: &str) -> Result<Self, String> {
-        let m: Manifest = serde_json::from_str(json).map_err(|e| format!("manifest parse error: {e}"))?;
+        let m: Manifest =
+            serde_json::from_str(json).map_err(|e| format!("manifest parse error: {e}"))?;
         m.validate()?;
         Ok(m)
     }
@@ -105,7 +106,10 @@ impl Manifest {
 
     /// Default parameter values keyed by parameter name.
     pub fn default_params(&self) -> BTreeMap<String, f32> {
-        self.params.iter().map(|p| (p.name.clone(), p.default)).collect()
+        self.params
+            .iter()
+            .map(|p| (p.name.clone(), p.default))
+            .collect()
     }
 
     pub fn has_capability(&self, c: Capability) -> bool {

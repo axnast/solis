@@ -54,10 +54,24 @@ pub enum PathSegKind {
 
 impl PathSeg {
     pub fn line(start: (f32, f32), end: (f32, f32)) -> Self {
-        Self { start, c1: start, c2: end, end, kind: PathSegKind::Line, closed: false }
+        Self {
+            start,
+            c1: start,
+            c2: end,
+            end,
+            kind: PathSegKind::Line,
+            closed: false,
+        }
     }
     pub fn cubic(start: (f32, f32), c1: (f32, f32), c2: (f32, f32), end: (f32, f32)) -> Self {
-        Self { start, c1, c2, end, kind: PathSegKind::Cubic, closed: false }
+        Self {
+            start,
+            c1,
+            c2,
+            end,
+            kind: PathSegKind::Cubic,
+            closed: false,
+        }
     }
 }
 
@@ -73,13 +87,17 @@ impl PdfImage {
     /// Build from an RGBA surface (alpha is composited over white).
     pub fn from_surface(s: &solis_image::Surface) -> Self {
         let mut rgb = Vec::with_capacity((s.width * s.height * 3) as usize);
-        for px in s.data.chunks_exact(4) {
+        for px in s.data.as_chunks::<4>().0 {
             let a = px[3] as f32 / 255.0;
             rgb.push((px[0] as f32 * a + 255.0 * (1.0 - a)) as u8);
             rgb.push((px[1] as f32 * a + 255.0 * (1.0 - a)) as u8);
             rgb.push((px[2] as f32 * a + 255.0 * (1.0 - a)) as u8);
         }
-        Self { width: s.width, height: s.height, rgb }
+        Self {
+            width: s.width,
+            height: s.height,
+            rgb,
+        }
     }
 }
 
@@ -100,7 +118,12 @@ pub struct PdfBuilder {
 impl PdfBuilder {
     pub fn new(width: f32, height: f32) -> Self {
         Self {
-            pages: vec![PageSpec { width, height, ops: Vec::new(), images: Vec::new() }],
+            pages: vec![PageSpec {
+                width,
+                height,
+                ops: Vec::new(),
+                images: Vec::new(),
+            }],
             title: None,
             author: None,
         }
@@ -116,7 +139,12 @@ impl PdfBuilder {
 
     /// Start a new page.
     pub fn new_page(&mut self, width: f32, height: f32) {
-        self.pages.push(PageSpec { width, height, ops: Vec::new(), images: Vec::new() });
+        self.pages.push(PageSpec {
+            width,
+            height,
+            ops: Vec::new(),
+            images: Vec::new(),
+        });
     }
 
     fn current(&mut self) -> &mut PageSpec {
@@ -129,29 +157,54 @@ impl PdfBuilder {
         page.ops.push(Operation::new("BT", vec![]));
         page.ops.push(Operation::new(
             "Tf",
-            vec![Object::Name(font.resource_name().as_bytes().to_vec()), size.into()],
+            vec![
+                Object::Name(font.resource_name().as_bytes().to_vec()),
+                size.into(),
+            ],
         ));
-        page.ops.push(Operation::new("Td", vec![x.into(), y.into()]));
-        page.ops.push(Operation::new("Tj", vec![Object::string_literal(text)]));
+        page.ops
+            .push(Operation::new("Td", vec![x.into(), y.into()]));
+        page.ops
+            .push(Operation::new("Tj", vec![Object::string_literal(text)]));
         page.ops.push(Operation::new("ET", vec![]));
     }
 
     /// Draw text rotated by `angle_deg` counter-clockwise around (x, y).
-    pub fn text_rotated(&mut self, x: f32, y: f32, size: f32, font: PdfFont, angle_deg: f32, text: &str) {
+    pub fn text_rotated(
+        &mut self,
+        x: f32,
+        y: f32,
+        size: f32,
+        font: PdfFont,
+        angle_deg: f32,
+        text: &str,
+    ) {
         let page = self.current();
         let (s, c) = angle_deg.to_radians().sin_cos();
         page.ops.push(Operation::new("q", vec![]));
         page.ops.push(Operation::new(
             "cm",
-            vec![c.into(), s.into(), (-s).into(), c.into(), x.into(), y.into()],
+            vec![
+                c.into(),
+                s.into(),
+                (-s).into(),
+                c.into(),
+                x.into(),
+                y.into(),
+            ],
         ));
         page.ops.push(Operation::new("BT", vec![]));
         page.ops.push(Operation::new(
             "Tf",
-            vec![Object::Name(font.resource_name().as_bytes().to_vec()), size.into()],
+            vec![
+                Object::Name(font.resource_name().as_bytes().to_vec()),
+                size.into(),
+            ],
         ));
-        page.ops.push(Operation::new("Td", vec![0.into(), 0.into()]));
-        page.ops.push(Operation::new("Tj", vec![Object::string_literal(text)]));
+        page.ops
+            .push(Operation::new("Td", vec![0.into(), 0.into()]));
+        page.ops
+            .push(Operation::new("Tj", vec![Object::string_literal(text)]));
         page.ops.push(Operation::new("ET", vec![]));
         page.ops.push(Operation::new("Q", vec![]));
     }
@@ -177,34 +230,58 @@ impl PdfBuilder {
     /// Filled axis-aligned rectangle.
     pub fn rect_fill(&mut self, x: f32, y: f32, w: f32, h: f32) {
         let page = self.current();
-        page.ops.push(Operation::new("re", vec![x.into(), y.into(), w.into(), h.into()]));
+        page.ops.push(Operation::new(
+            "re",
+            vec![x.into(), y.into(), w.into(), h.into()],
+        ));
         page.ops.push(Operation::new("f", vec![]));
     }
 
     /// Stroked rectangle.
     pub fn rect_stroke(&mut self, x: f32, y: f32, w: f32, h: f32) {
         let page = self.current();
-        page.ops.push(Operation::new("re", vec![x.into(), y.into(), w.into(), h.into()]));
+        page.ops.push(Operation::new(
+            "re",
+            vec![x.into(), y.into(), w.into(), h.into()],
+        ));
         page.ops.push(Operation::new("S", vec![]));
     }
 
     /// Straight line from (x1,y1) to (x2,y2).
     pub fn line(&mut self, x1: f32, y1: f32, x2: f32, y2: f32) {
         let page = self.current();
-        page.ops.push(Operation::new("m", vec![x1.into(), y1.into()]));
-        page.ops.push(Operation::new("l", vec![x2.into(), y2.into()]));
+        page.ops
+            .push(Operation::new("m", vec![x1.into(), y1.into()]));
+        page.ops
+            .push(Operation::new("l", vec![x2.into(), y2.into()]));
         page.ops.push(Operation::new("S", vec![]));
     }
 
     /// Cubic Bezier path (stroke or fill).
-    pub fn bezier(&mut self, p0: (f32, f32), c1: (f32, f32), c2: (f32, f32), p1: (f32, f32), fill: bool) {
+    pub fn bezier(
+        &mut self,
+        p0: (f32, f32),
+        c1: (f32, f32),
+        c2: (f32, f32),
+        p1: (f32, f32),
+        fill: bool,
+    ) {
         let page = self.current();
-        page.ops.push(Operation::new("m", vec![p0.0.into(), p0.1.into()]));
+        page.ops
+            .push(Operation::new("m", vec![p0.0.into(), p0.1.into()]));
         page.ops.push(Operation::new(
             "c",
-            vec![c1.0.into(), c1.1.into(), c2.0.into(), c2.1.into(), p1.0.into(), p1.1.into()],
+            vec![
+                c1.0.into(),
+                c1.1.into(),
+                c2.0.into(),
+                c2.1.into(),
+                p1.0.into(),
+                p1.1.into(),
+            ],
         ));
-        page.ops.push(Operation::new(if fill { "f" } else { "S" }, vec![]));
+        page.ops
+            .push(Operation::new(if fill { "f" } else { "S" }, vec![]));
     }
 
     /// Append a compound path made of move/line/cubic/close segments, given in
@@ -225,7 +302,8 @@ impl PdfBuilder {
                 match seg.kind {
                     PathSegKind::Line => {
                         let (ex, ey) = seg.end;
-                        page.ops.push(Operation::new("l", vec![ex.into(), ey.into()]));
+                        page.ops
+                            .push(Operation::new("l", vec![ex.into(), ey.into()]));
                     }
                     PathSegKind::Cubic => {
                         let (c1x, c1y) = seg.c1;
@@ -261,7 +339,8 @@ impl PdfBuilder {
     pub fn circle(&mut self, cx: f32, cy: f32, r: f32, fill: bool) {
         let k = 0.5522848 * r;
         let page = self.current();
-        page.ops.push(Operation::new("m", vec![(cx + r).into(), cy.into()]));
+        page.ops
+            .push(Operation::new("m", vec![(cx + r).into(), cy.into()]));
         page.ops.push(Operation::new(
             "c",
             vec![
@@ -306,7 +385,8 @@ impl PdfBuilder {
                 cy.into(),
             ],
         ));
-        page.ops.push(Operation::new(if fill { "f" } else { "S" }, vec![]));
+        page.ops
+            .push(Operation::new(if fill { "f" } else { "S" }, vec![]));
     }
 
     /// Place an RGB image with its bottom-left corner at (x, y) in a w×h box.
@@ -319,10 +399,8 @@ impl PdfBuilder {
             "cm",
             vec![w.into(), 0.into(), 0.into(), h.into(), x.into(), y.into()],
         ));
-        page.ops.push(Operation::new(
-            "Do",
-            vec![Object::Name(name.into_bytes())],
-        ));
+        page.ops
+            .push(Operation::new("Do", vec![Object::Name(name.into_bytes())]));
         page.ops.push(Operation::new("Q", vec![]));
     }
 
@@ -377,7 +455,9 @@ impl PdfBuilder {
                 resources.set("XObject", Object::Dictionary(xobjects));
             }
             let resources_id = doc.add_object(resources);
-            let content = Content { operations: page.ops.clone() };
+            let content = Content {
+                operations: page.ops.clone(),
+            };
             let content_id = doc.add_object(Stream::new(
                 dictionary! {},
                 content.encode().unwrap_or_default(),

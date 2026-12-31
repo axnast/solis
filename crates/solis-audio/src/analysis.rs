@@ -95,8 +95,8 @@ pub fn spectral_denoise(buf: &mut AudioBuffer, reduction_db: f32, sensitivity: f
                 } else {
                     floor_gain
                 };
-                d.re = d.re * gain;
-                d.im = d.im * gain;
+                d.re *= gain;
+                d.im *= gain;
             }
             // Mirror spectrum for conjugate symmetry
             for b in 1..n_fft / 2 {

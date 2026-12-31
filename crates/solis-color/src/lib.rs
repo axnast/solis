@@ -9,12 +9,14 @@ pub mod cmyk;
 pub mod lut;
 pub mod space;
 
-pub use blend::{composite, blend_rgb, blend_channel, BlendMode};
+pub use blend::{blend_channel, blend_rgb, composite, BlendMode};
 pub use solis_core::{Result, SolisError};
 pub use space::*;
 
 /// 8-bit RGBA color in the working (sRGB) space.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub struct Rgba8 {
     pub r: u8,
     pub g: u8,
@@ -23,9 +25,24 @@ pub struct Rgba8 {
 }
 
 impl Rgba8 {
-    pub const TRANSPARENT: Self = Self { r: 0, g: 0, b: 0, a: 0 };
-    pub const BLACK: Self = Self { r: 0, g: 0, b: 0, a: 255 };
-    pub const WHITE: Self = Self { r: 255, g: 255, b: 255, a: 255 };
+    pub const TRANSPARENT: Self = Self {
+        r: 0,
+        g: 0,
+        b: 0,
+        a: 0,
+    };
+    pub const BLACK: Self = Self {
+        r: 0,
+        g: 0,
+        b: 0,
+        a: 255,
+    };
+    pub const WHITE: Self = Self {
+        r: 255,
+        g: 255,
+        b: 255,
+        a: 255,
+    };
 
     pub const fn new(r: u8, g: u8, b: u8, a: u8) -> Self {
         Self { r, g, b, a }
@@ -37,7 +54,12 @@ impl Rgba8 {
         let parse = |a: usize, b: usize| u8::from_str_radix(&s[a..b], 16).ok();
         match s.len() {
             6 => Some(Self::new(parse(0, 2)?, parse(2, 4)?, parse(4, 6)?, 255)),
-            8 => Some(Self::new(parse(0, 2)?, parse(2, 4)?, parse(4, 6)?, parse(6, 8)?)),
+            8 => Some(Self::new(
+                parse(0, 2)?,
+                parse(2, 4)?,
+                parse(4, 6)?,
+                parse(6, 8)?,
+            )),
             _ => None,
         }
     }

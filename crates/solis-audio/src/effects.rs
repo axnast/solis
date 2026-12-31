@@ -25,18 +25,54 @@ pub enum EqKind {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum Effect {
     Eq(Vec<EqBand>),
-    Compressor { threshold_db: f32, ratio: f32, attack_ms: f32, release_ms: f32, makeup_db: f32 },
-    Gate { threshold_db: f32, attack_ms: f32, release_ms: f32 },
-    Limiter { ceiling_db: f32 },
-    Reverb { room: f32, damping: f32, wet: f32, dry: f32 },
-    Delay { time_ms: f32, feedback: f32, mix: f32 },
-    Chorus { rate_hz: f32, depth_ms: f32, mix: f32 },
-    NoiseReduction { reduction_db: f32, sensitivity: f32 },
-    Gain { db: f32 },
-    Normalize { peak: f32 },
+    Compressor {
+        threshold_db: f32,
+        ratio: f32,
+        attack_ms: f32,
+        release_ms: f32,
+        makeup_db: f32,
+    },
+    Gate {
+        threshold_db: f32,
+        attack_ms: f32,
+        release_ms: f32,
+    },
+    Limiter {
+        ceiling_db: f32,
+    },
+    Reverb {
+        room: f32,
+        damping: f32,
+        wet: f32,
+        dry: f32,
+    },
+    Delay {
+        time_ms: f32,
+        feedback: f32,
+        mix: f32,
+    },
+    Chorus {
+        rate_hz: f32,
+        depth_ms: f32,
+        mix: f32,
+    },
+    NoiseReduction {
+        reduction_db: f32,
+        sensitivity: f32,
+    },
+    Gain {
+        db: f32,
+    },
+    Normalize {
+        peak: f32,
+    },
     Reverse,
-    FadeIn { ms: f32 },
-    FadeOut { ms: f32 },
+    FadeIn {
+        ms: f32,
+    },
+    FadeOut {
+        ms: f32,
+    },
 }
 
 impl Effect {
@@ -65,10 +101,27 @@ impl Effect {
                     apply_eq_band(buf, band);
                 }
             }
-            Effect::Compressor { threshold_db, ratio, attack_ms, release_ms, makeup_db } => {
-                apply_compressor(buf, *threshold_db, *ratio, *attack_ms, *release_ms, *makeup_db);
+            Effect::Compressor {
+                threshold_db,
+                ratio,
+                attack_ms,
+                release_ms,
+                makeup_db,
+            } => {
+                apply_compressor(
+                    buf,
+                    *threshold_db,
+                    *ratio,
+                    *attack_ms,
+                    *release_ms,
+                    *makeup_db,
+                );
             }
-            Effect::Gate { threshold_db, attack_ms, release_ms } => {
+            Effect::Gate {
+                threshold_db,
+                attack_ms,
+                release_ms,
+            } => {
                 apply_gate(buf, *threshold_db, *attack_ms, *release_ms);
             }
             Effect::Limiter { ceiling_db } => {
@@ -79,12 +132,26 @@ impl Effect {
                     }
                 }
             }
-            Effect::Reverb { room, damping, wet, dry } => apply_reverb(buf, *room, *damping, *wet, *dry),
-            Effect::Delay { time_ms, feedback, mix } => apply_delay(buf, *time_ms, *feedback, *mix),
-            Effect::Chorus { rate_hz, depth_ms, mix } => apply_chorus(buf, *rate_hz, *depth_ms, *mix),
-            Effect::NoiseReduction { reduction_db, sensitivity } => {
-                crate::analysis::spectral_denoise(buf, *reduction_db, *sensitivity)
-            }
+            Effect::Reverb {
+                room,
+                damping,
+                wet,
+                dry,
+            } => apply_reverb(buf, *room, *damping, *wet, *dry),
+            Effect::Delay {
+                time_ms,
+                feedback,
+                mix,
+            } => apply_delay(buf, *time_ms, *feedback, *mix),
+            Effect::Chorus {
+                rate_hz,
+                depth_ms,
+                mix,
+            } => apply_chorus(buf, *rate_hz, *depth_ms, *mix),
+            Effect::NoiseReduction {
+                reduction_db,
+                sensitivity,
+            } => crate::analysis::spectral_denoise(buf, *reduction_db, *sensitivity),
             Effect::Gain { db } => {
                 let g = db_to_lin(*db);
                 for ch in &mut buf.channels {
@@ -215,7 +282,14 @@ pub fn apply_eq_band(buf: &mut AudioBuffer, band: &EqBand) {
     }
 }
 
-fn apply_compressor(buf: &mut AudioBuffer, threshold_db: f32, ratio: f32, attack_ms: f32, release_ms: f32, makeup_db: f32) {
+fn apply_compressor(
+    buf: &mut AudioBuffer,
+    threshold_db: f32,
+    ratio: f32,
+    attack_ms: f32,
+    release_ms: f32,
+    makeup_db: f32,
+) {
     let sr = buf.sample_rate as f32;
     let attack = (-1.0 / (attack_ms.max(0.01) * 0.001 * sr)).exp();
     let release = (-1.0 / (release_ms.max(0.01) * 0.001 * sr)).exp();
@@ -239,7 +313,11 @@ fn apply_compressor(buf: &mut AudioBuffer, threshold_db: f32, ratio: f32, attack
         }
         let env_db = lin_to_db(env);
         let over = env_db - threshold_db;
-        let gain_db = if over > 0.0 { -over * (1.0 - 1.0 / ratio) } else { 0.0 };
+        let gain_db = if over > 0.0 {
+            -over * (1.0 - 1.0 / ratio)
+        } else {
+            0.0
+        };
         let g = db_to_lin(gain_db) * makeup;
         for c in 0..nch {
             buf.channels[c][i] *= g;
@@ -381,7 +459,14 @@ mod tests {
     fn compressor_reduces_loud_signal() {
         let mut b = AudioBuffer::new(1, 48000, 48000);
         b.channels[0].fill(0.9);
-        Effect::Compressor { threshold_db: -12.0, ratio: 4.0, attack_ms: 1.0, release_ms: 50.0, makeup_db: 0.0 }.apply(&mut b);
+        Effect::Compressor {
+            threshold_db: -12.0,
+            ratio: 4.0,
+            attack_ms: 1.0,
+            release_ms: 50.0,
+            makeup_db: 0.0,
+        }
+        .apply(&mut b);
         assert!(b.channels[0][20000] < 0.5, "{}", b.channels[0][20000]);
     }
 
@@ -389,7 +474,13 @@ mod tests {
     fn eq_highpass_attenuates_dc() {
         let mut b = AudioBuffer::new(1, 4800, 48000);
         b.channels[0].fill(1.0);
-        Effect::Eq(vec![EqBand { freq: 200.0, gain_db: 0.0, q: 0.707, kind: EqKind::HighPass }]).apply(&mut b);
+        Effect::Eq(vec![EqBand {
+            freq: 200.0,
+            gain_db: 0.0,
+            q: 0.707,
+            kind: EqKind::HighPass,
+        }])
+        .apply(&mut b);
         assert!(b.channels[0][4000].abs() < 0.1, "{}", b.channels[0][4000]);
     }
 

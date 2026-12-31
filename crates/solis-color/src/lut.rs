@@ -50,7 +50,11 @@ impl Lut3d {
             let mut it = line.split_whitespace();
             match it.next() {
                 Some("TITLE") => {
-                    title = line.trim_start_matches("TITLE").trim().trim_matches('"').to_string();
+                    title = line
+                        .trim_start_matches("TITLE")
+                        .trim()
+                        .trim_matches('"')
+                        .to_string();
                 }
                 Some("LUT_3D_SIZE") => {
                     size = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -88,7 +92,13 @@ impl Lut3d {
                 size * size * size
             )));
         }
-        Ok(Self { size, data, title, domain_min: dmin, domain_max: dmax })
+        Ok(Self {
+            size,
+            data,
+            title,
+            domain_min: dmin,
+            domain_max: dmax,
+        })
     }
 
     pub fn load(path: &Path) -> crate::Result<Self> {
@@ -127,8 +137,16 @@ impl Lut3d {
             ((v - self.domain_min[i]) / d).clamp(0.0, 1.0) * (n - 1) as f32
         };
         let p = [norm(rgb[0], 0), norm(rgb[1], 1), norm(rgb[2], 2)];
-        let i0 = [p[0].floor() as usize, p[1].floor() as usize, p[2].floor() as usize];
-        let i1 = [(i0[0] + 1).min(n - 1), (i0[1] + 1).min(n - 1), (i0[2] + 1).min(n - 1)];
+        let i0 = [
+            p[0].floor() as usize,
+            p[1].floor() as usize,
+            p[2].floor() as usize,
+        ];
+        let i1 = [
+            (i0[0] + 1).min(n - 1),
+            (i0[1] + 1).min(n - 1),
+            (i0[2] + 1).min(n - 1),
+        ];
         let t = [
             p[0] - i0[0] as f32,
             p[1] - i0[1] as f32,
@@ -143,7 +161,11 @@ impl Lut3d {
         let c011 = self.at(i0[0], i1[1], i1[2]);
         let c111 = self.at(i1[0], i1[1], i1[2]);
         let lerp = |a: [f32; 3], b: [f32; 3], t: f32| {
-            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+            [
+                a[0] + (b[0] - a[0]) * t,
+                a[1] + (b[1] - a[1]) * t,
+                a[2] + (b[2] - a[2]) * t,
+            ]
         };
         let c00 = lerp(c000, c100, t[0]);
         let c10 = lerp(c010, c110, t[0]);

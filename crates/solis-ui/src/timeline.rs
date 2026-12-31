@@ -43,7 +43,8 @@ impl TimelineStrip {
     /// Draw the strip. Returns true if the playhead was scrubbed by the user.
     pub fn ui(&mut self, ui: &mut Ui, height: f32) -> bool {
         let width = ui.available_width();
-        let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click_and_drag());
+        let (rect, resp) =
+            ui.allocate_exact_size(egui::vec2(width, height), Sense::click_and_drag());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 2.0, Color32::from_rgb(16, 17, 20));
 
@@ -54,8 +55,15 @@ impl TimelineStrip {
         // Ruler ticks: pick a nice step so labels don't overlap
         let target_px = 80.0;
         let raw_step = target_px / self.pixels_per_second.max(1e-3);
-        let steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0];
-        let step = steps.iter().copied().find(|s| *s as f32 >= raw_step).unwrap_or(600.0);
+        let steps = [
+            0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0,
+            600.0,
+        ];
+        let step = steps
+            .iter()
+            .copied()
+            .find(|s| *s as f32 >= raw_step)
+            .unwrap_or(600.0);
         let t0 = self.x_to_time(rect.left(), rect).max(0.0);
         let t1 = self.x_to_time(rect.right(), rect);
         let mut t = (t0 / step).floor() * step;
@@ -92,7 +100,15 @@ impl TimelineStrip {
                 Pos2::new(rect.left(), y),
                 Pos2::new(rect.right(), (y + track_h).min(rect.bottom())),
             );
-            painter.rect_filled(lane, 0.0, if ti % 2 == 0 { Color32::from_rgb(22, 24, 28) } else { Color32::from_rgb(26, 28, 33) });
+            painter.rect_filled(
+                lane,
+                0.0,
+                if ti % 2 == 0 {
+                    Color32::from_rgb(22, 24, 28)
+                } else {
+                    Color32::from_rgb(26, 28, 33)
+                },
+            );
             for (ci, clip) in track.iter().enumerate() {
                 let x0 = self.time_to_x(clip.start, rect);
                 let x1 = self.time_to_x(clip.start + clip.duration, rect);
@@ -108,7 +124,14 @@ impl TimelineStrip {
                 painter.rect_stroke(
                     cr,
                     3.0,
-                    Stroke::new(if selected { 2.0 } else { 1.0 }, if selected { Color32::WHITE } else { Color32::from_black_alpha(120) }),
+                    Stroke::new(
+                        if selected { 2.0 } else { 1.0 },
+                        if selected {
+                            Color32::WHITE
+                        } else {
+                            Color32::from_black_alpha(120)
+                        },
+                    ),
                     egui::StrokeKind::Inside,
                 );
                 if cr.width() > 30.0 {
@@ -134,13 +157,15 @@ impl TimelineStrip {
 
         // Interaction: click/drag in ruler scrubs, click in lanes selects clips
         if let Some(ptr) = resp.interact_pointer_pos() {
-            if ptr.y <= rect.top() + ruler_h || resp.dragged() {
-                if ptr.y <= rect.top() + ruler_h || resp.drag_started() {
-                    let t = self.x_to_time(ptr.x, rect).clamp(0.0, self.duration.max(0.0));
-                    if (t - self.playhead).abs() > 1e-9 {
-                        self.playhead = t;
-                        scrubbed = true;
-                    }
+            if (ptr.y <= rect.top() + ruler_h || resp.dragged())
+                && (ptr.y <= rect.top() + ruler_h || resp.drag_started())
+            {
+                let t = self
+                    .x_to_time(ptr.x, rect)
+                    .clamp(0.0, self.duration.max(0.0));
+                if (t - self.playhead).abs() > 1e-9 {
+                    self.playhead = t;
+                    scrubbed = true;
                 }
             }
         }
@@ -167,7 +192,12 @@ impl TimelineStrip {
                 self.scroll = (self.scroll - scroll.x - scroll.y).max(0.0);
             }
         }
-        painter.rect_stroke(rect, 2.0, Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            rect,
+            2.0,
+            Stroke::new(1.0, Color32::from_white_alpha(40)),
+            egui::StrokeKind::Inside,
+        );
         scrubbed
     }
 }
@@ -177,14 +207,22 @@ mod tests {
     use super::*;
     #[test]
     fn time_x_roundtrip() {
-        let s = TimelineStrip { duration: 10.0, pixels_per_second: 50.0, scroll: 20.0, ..Default::default() };
+        let s = TimelineStrip {
+            duration: 10.0,
+            pixels_per_second: 50.0,
+            scroll: 20.0,
+            ..Default::default()
+        };
         let rect = Rect::from_min_size(Pos2::new(100.0, 0.0), egui::vec2(600.0, 100.0));
         let x = s.time_to_x(3.0, rect);
         assert!((s.x_to_time(x, rect) - 3.0).abs() < 1e-4);
     }
     #[test]
     fn fit_uses_full_width() {
-        let mut s = TimelineStrip { duration: 20.0, ..Default::default() };
+        let mut s = TimelineStrip {
+            duration: 20.0,
+            ..Default::default()
+        };
         s.fit(400.0);
         assert!((s.pixels_per_second - 20.0).abs() < 1e-3);
     }

@@ -62,7 +62,8 @@ pub fn merge_files(inputs: &[&Path], out: &Path) -> Result<usize> {
     }
 
     let catalog_id = catalog.ok_or_else(|| SolisError::invalid("merged input has no catalog"))?;
-    let pages_id = pages_root.ok_or_else(|| SolisError::invalid("merged input has no pages tree"))?;
+    let pages_id =
+        pages_root.ok_or_else(|| SolisError::invalid("merged input has no pages tree"))?;
 
     for (id, obj) in objects {
         merged.objects.insert(id, obj);
@@ -72,12 +73,14 @@ pub fn merge_files(inputs: &[&Path], out: &Path) -> Result<usize> {
         dict.set("Parent", pages_id);
         merged.objects.insert(*id, Object::Dictionary(dict));
     }
-    let kids: Vec<Object> = pages.iter().map(|(id, _)| Object::Reference(*id)).collect();
+    let kids: Vec<Object> = pages.keys().map(|id| Object::Reference(*id)).collect();
     let mut pages_dict = lopdf::Dictionary::new();
     pages_dict.set("Type", "Pages");
     pages_dict.set("Kids", kids);
     pages_dict.set("Count", pages.len() as i64);
-    merged.objects.insert(pages_id, Object::Dictionary(pages_dict));
+    merged
+        .objects
+        .insert(pages_id, Object::Dictionary(pages_dict));
 
     let mut cat = merged
         .objects
@@ -100,7 +103,11 @@ pub fn merge_files(inputs: &[&Path], out: &Path) -> Result<usize> {
 pub fn extract_pages(src: &Path, pages: &[u32], out: &Path) -> Result<usize> {
     let mut doc = Document::load(src).map_err(super::map_lopdf)?;
     let total = doc.get_pages().len() as u32;
-    let keep: Vec<u32> = pages.iter().copied().filter(|p| *p >= 1 && *p <= total).collect();
+    let keep: Vec<u32> = pages
+        .iter()
+        .copied()
+        .filter(|p| *p >= 1 && *p <= total)
+        .collect();
     if keep.is_empty() {
         return Err(SolisError::invalid("no valid pages selected"));
     }
@@ -132,7 +139,11 @@ pub fn rotate_all(src: &Path, degrees: i64, out: &Path) -> Result<()> {
 pub fn delete_pages(src: &Path, pages: &[u32], out: &Path) -> Result<usize> {
     let mut doc = Document::load(src).map_err(super::map_lopdf)?;
     let total = doc.get_pages().len();
-    let valid: Vec<u32> = pages.iter().copied().filter(|p| *p >= 1 && *p as usize <= total).collect();
+    let valid: Vec<u32> = pages
+        .iter()
+        .copied()
+        .filter(|p| *p >= 1 && *p as usize <= total)
+        .collect();
     if valid.len() >= total {
         return Err(SolisError::invalid("cannot delete every page"));
     }
@@ -153,7 +164,13 @@ pub fn optimize(src: &Path, out: &Path) -> Result<(u64, u64)> {
 }
 
 /// Replace document metadata fields.
-pub fn set_metadata(src: &Path, out: &Path, title: Option<&str>, author: Option<&str>, subject: Option<&str>) -> Result<()> {
+pub fn set_metadata(
+    src: &Path,
+    out: &Path,
+    title: Option<&str>,
+    author: Option<&str>,
+    subject: Option<&str>,
+) -> Result<()> {
     let mut doc = Document::load(src).map_err(super::map_lopdf)?;
     let info_id = match doc.trailer.get(b"Info").and_then(|o| o.as_reference()) {
         Ok(id) => id,
@@ -190,7 +207,13 @@ mod tests {
             if i > 0 {
                 b.new_page(200.0, 200.0);
             }
-            b.text(10.0, 100.0, 12.0, PdfFont::Helvetica, &format!("{label} page {i}"));
+            b.text(
+                10.0,
+                100.0,
+                12.0,
+                PdfFont::Helvetica,
+                &format!("{label} page {i}"),
+            );
         }
         std::fs::write(path, b.finish()).unwrap();
     }

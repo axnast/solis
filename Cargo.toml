@@ -6,10 +6,10 @@ members = ["crates/*", "apps/*"]
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 authors = ["Solis Contributors"]
-repository = "https://github.com/axnast/solis-creative"
-homepage = "https://github.com/axnast/solis-creative"
+repository = "https://github.com/axnast/solis"
+homepage = "https://github.com/axnast/solis"
 
 [workspace.dependencies]
 solis-core = { path = "crates/solis-core" }

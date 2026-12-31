@@ -3,10 +3,10 @@
 //! Pure CPU path (no GPU required). Caches decoded frames per clip using a small
 //! bounded LRU so scrubbing stays responsive without unbounded RAM growth.
 
-use crate::ffmpeg::{read_frame, Ffmpeg};
+use crate::ffmpeg::Ffmpeg;
 use crate::keyframe::{eval_property, eval_speed_ramp};
 use crate::timeline::{MediaRef, Project, TrackKind};
-use solis_color::{composite, BlendMode, Rgba8};
+use solis_color::Rgba8;
 use solis_image::Surface;
 use std::collections::HashMap;
 use std::path::Path;
@@ -67,29 +67,56 @@ impl Compositor {
                     if (scale_x - 1.0).abs() > 1e-4 || (scale_y - 1.0).abs() > 1e-4 {
                         let nw = ((layer.width as f32 * scale_x).round().max(1.0)) as u32;
                         let nh = ((layer.height as f32 * scale_y).round().max(1.0)) as u32;
-                        layer = solis_image::ops::resize(&layer, nw, nh, solis_image::ops::Resample::Bilinear);
+                        layer = solis_image::ops::resize(
+                            &layer,
+                            nw,
+                            nh,
+                            solis_image::ops::Resample::Bilinear,
+                        );
                     }
                     if rot.abs() > 1e-3 {
                         layer = solis_image::ops::rotate(&layer, rot, Rgba8::TRANSPARENT);
                     }
-                    let ox = ((project.width as f32 - layer.width as f32) / 2.0 + pos_x * project.width as f32).round() as i32;
-                    let oy = ((project.height as f32 - layer.height as f32) / 2.0 + pos_y * project.height as f32).round() as i32;
-                    canvas.composite_over(&layer, ox, oy, track.blend_mode, opacity * track.opacity);
+                    let ox = ((project.width as f32 - layer.width as f32) / 2.0
+                        + pos_x * project.width as f32)
+                        .round() as i32;
+                    let oy = ((project.height as f32 - layer.height as f32) / 2.0
+                        + pos_y * project.height as f32)
+                        .round() as i32;
+                    canvas.composite_over(
+                        &layer,
+                        ox,
+                        oy,
+                        track.blend_mode,
+                        opacity * track.opacity,
+                    );
                 }
             }
         }
         canvas
     }
 
-    fn render_clip(&mut self, project: &Project, clip: &crate::timeline::Clip, local_t: f64, timeline_t: f64) -> Option<Surface> {
+    fn render_clip(
+        &mut self,
+        project: &Project,
+        clip: &crate::timeline::Clip,
+        local_t: f64,
+        timeline_t: f64,
+    ) -> Option<Surface> {
         let _ = timeline_t;
         match &clip.media {
-            MediaRef::SolidColor { r, g, b, a } => {
-                Some(Surface::filled(project.width, project.height, Rgba8::new(*r, *g, *b, *a)))
-            }
-            MediaRef::Generator { kind, seed } => {
-                Some(generator_frame(kind, *seed, project.width, project.height, local_t))
-            }
+            MediaRef::SolidColor { r, g, b, a } => Some(Surface::filled(
+                project.width,
+                project.height,
+                Rgba8::new(*r, *g, *b, *a),
+            )),
+            MediaRef::Generator { kind, seed } => Some(generator_frame(
+                kind,
+                *seed,
+                project.width,
+                project.height,
+                local_t,
+            )),
             MediaRef::File { path, proxy } => {
                 let use_path = proxy.as_deref().unwrap_or(path);
                 let ext = Path::new(use_path)
@@ -105,7 +132,10 @@ impl Compositor {
                 };
                 let src_t = clip.source_in + local_t * speed;
                 // Static image fast path: decode once and cache.
-                if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "bmp" | "tif" | "tiff" | "webp" | "gif") {
+                if matches!(
+                    ext.as_str(),
+                    "png" | "jpg" | "jpeg" | "bmp" | "tif" | "tiff" | "webp" | "gif"
+                ) {
                     if let Some((_, surf)) = self.frame_cache.get(&clip.id) {
                         let mut s = surf.clone();
                         if s.width != project.width || s.height != project.height {
@@ -114,7 +144,11 @@ impl Compositor {
                         return Some(s);
                     }
                     let bytes = std::fs::read(use_path).ok()?;
-                    let mut s = solis_image::codec::decode(&bytes, solis_image::codec::Format::from_path(Path::new(use_path))).ok()?;
+                    let mut s = solis_image::codec::decode(
+                        &bytes,
+                        solis_image::codec::Format::from_path(Path::new(use_path)),
+                    )
+                    .ok()?;
                     if s.width != project.width || s.height != project.height {
                         s = fit_letterbox(&s, project.width, project.height);
                     }
@@ -144,7 +178,9 @@ impl Compositor {
     }
 
     fn insert_cache(&mut self, clip_id: u64, t: f64, s: Surface) {
-        if self.frame_cache.len() >= self.max_cache_entries && !self.frame_cache.contains_key(&clip_id) {
+        if self.frame_cache.len() >= self.max_cache_entries
+            && !self.frame_cache.contains_key(&clip_id)
+        {
             // Evict the oldest arbitrary entry.
             if let Some(k) = self.frame_cache.keys().next().copied() {
                 self.frame_cache.remove(&k);
@@ -175,8 +211,14 @@ pub fn generator_frame(kind: &str, seed: u32, w: u32, h: u32, t: f64) -> Surface
     match kind {
         "color_bars" => {
             let colors = [
-                (255, 255, 255), (255, 255, 0), (0, 255, 255), (0, 255, 0),
-                (255, 0, 255), (255, 0, 0), (0, 0, 255), (0, 0, 0),
+                (255, 255, 255),
+                (255, 255, 0),
+                (0, 255, 255),
+                (0, 255, 0),
+                (255, 0, 255),
+                (255, 0, 0),
+                (0, 0, 255),
+                (0, 0, 0),
             ];
             let bw = (w / colors.len() as u32).max(1);
             for (i, &(r, g, b)) in colors.iter().enumerate() {
@@ -194,11 +236,7 @@ pub fn generator_frame(kind: &str, seed: u32, w: u32, h: u32, t: f64) -> Surface
                 for x in 0..w {
                     let fx = x as f32 / w as f32;
                     let fy = y as f32 / h as f32;
-                    s.set(
-                        x,
-                        y,
-                        Rgba8::from_f32(fx, fy, 1.0 - fx * 0.5, 1.0),
-                    );
+                    s.set(x, y, Rgba8::from_f32(fx, fy, 1.0 - fx * 0.5, 1.0));
                 }
             }
         }
@@ -206,7 +244,7 @@ pub fn generator_frame(kind: &str, seed: u32, w: u32, h: u32, t: f64) -> Surface
             let cell = 64u32;
             for y in 0..h {
                 for x in 0..w {
-                    let on = ((x / cell) + (y / cell)) % 2 == 0;
+                    let on = ((x / cell) + (y / cell)).is_multiple_of(2);
                     let v = if on { 220 } else { 40 };
                     s.set(x, y, Rgba8::new(v, v, v, 255));
                 }
@@ -227,7 +265,11 @@ pub fn generator_frame(kind: &str, seed: u32, w: u32, h: u32, t: f64) -> Surface
                         d -= std::f32::consts::TAU;
                     }
                     let r = (dx * dx + dy * dy).sqrt();
-                    let v = if d.abs() < 0.25 && r < w.min(h) as f32 * 0.4 { 230 } else { 30 };
+                    let v = if d.abs() < 0.25 && r < w.min(h) as f32 * 0.4 {
+                        230
+                    } else {
+                        30
+                    };
                     s.set(x, y, Rgba8::new(v, v, v, 255));
                 }
             }
@@ -270,19 +312,35 @@ pub fn blend_transition(a: &Surface, b: &Surface, kind: &str, p: f32) -> Surface
                 }
                 "wipe_left" => {
                     let edge = (p * w as f32) as u32;
-                    if x < edge { cb } else { ca }
+                    if x < edge {
+                        cb
+                    } else {
+                        ca
+                    }
                 }
                 "wipe_right" => {
                     let edge = ((1.0 - p) * w as f32) as u32;
-                    if x >= edge { cb } else { ca }
+                    if x >= edge {
+                        cb
+                    } else {
+                        ca
+                    }
                 }
                 "slide_up" => {
                     let edge = ((1.0 - p) * h as f32) as u32;
-                    if y >= edge { cb } else { ca }
+                    if y >= edge {
+                        cb
+                    } else {
+                        ca
+                    }
                 }
                 "slide_down" => {
                     let edge = (p * h as f32) as u32;
-                    if y < edge { cb } else { ca }
+                    if y < edge {
+                        cb
+                    } else {
+                        ca
+                    }
                 }
                 "circle" => {
                     let cx = w as f32 / 2.0;
@@ -290,7 +348,11 @@ pub fn blend_transition(a: &Surface, b: &Surface, kind: &str, p: f32) -> Surface
                     let r = p * (cx * cx + cy * cy).sqrt();
                     let dx = x as f32 - cx;
                     let dy = y as f32 - cy;
-                    if dx * dx + dy * dy <= r * r { cb } else { ca }
+                    if dx * dx + dy * dy <= r * r {
+                        cb
+                    } else {
+                        ca
+                    }
                 }
                 _ => ca.lerp(cb, p), // dissolve
             };
@@ -303,8 +365,12 @@ pub fn blend_transition(a: &Surface, b: &Surface, kind: &str, p: f32) -> Surface
 /// Apply a LUT to a surface in place (encoded sRGB values).
 pub fn apply_lut(s: &mut Surface, lut: &solis_color::lut::Lut3d, amount: f32) {
     let amount = amount.clamp(0.0, 1.0);
-    for px in s.data.chunks_exact_mut(4) {
-        let input = [px[0] as f32 / 255.0, px[1] as f32 / 255.0, px[2] as f32 / 255.0];
+    for px in s.data.as_chunks_mut::<4>().0 {
+        let input = [
+            px[0] as f32 / 255.0,
+            px[1] as f32 / 255.0,
+            px[2] as f32 / 255.0,
+        ];
         let out = lut.sample(input);
         for c in 0..3 {
             let v = input[c] + (out[c] - input[c]) * amount;
@@ -323,7 +389,18 @@ mod tests {
         let mut p = Project::new("t", 64, 64, 30.0);
         let ti = p.add_track(TrackKind::Video, "V1");
         let id = p.alloc_id();
-        let clip = Clip::new(id, "red", MediaRef::SolidColor { r: 255, g: 0, b: 0, a: 255 }, 0.0, 2.0);
+        let clip = Clip::new(
+            id,
+            "red",
+            MediaRef::SolidColor {
+                r: 255,
+                g: 0,
+                b: 0,
+                a: 255,
+            },
+            0.0,
+            2.0,
+        );
         p.tracks[ti].clips.push(clip);
         let mut comp = Compositor::new(None);
         let frame = comp.render_frame(&p, 0.5);
@@ -363,9 +440,30 @@ mod tests {
         let mut p = Project::new("t", 16, 16, 30.0);
         let ti = p.add_track(TrackKind::Video, "V1");
         let id = p.alloc_id();
-        let mut clip = Clip::new(id, "white", MediaRef::SolidColor { r: 255, g: 255, b: 255, a: 255 }, 0.0, 2.0);
-        clip.keyframes.push(crate::timeline::Keyframe { property: "opacity".into(), time: 0.0, value: 0.0, interp: "linear".into() });
-        clip.keyframes.push(crate::timeline::Keyframe { property: "opacity".into(), time: 2.0, value: 1.0, interp: "linear".into() });
+        let mut clip = Clip::new(
+            id,
+            "white",
+            MediaRef::SolidColor {
+                r: 255,
+                g: 255,
+                b: 255,
+                a: 255,
+            },
+            0.0,
+            2.0,
+        );
+        clip.keyframes.push(crate::timeline::Keyframe {
+            property: "opacity".into(),
+            time: 0.0,
+            value: 0.0,
+            interp: "linear".into(),
+        });
+        clip.keyframes.push(crate::timeline::Keyframe {
+            property: "opacity".into(),
+            time: 2.0,
+            value: 1.0,
+            interp: "linear".into(),
+        });
         p.tracks[ti].clips.push(clip);
         let mut comp = Compositor::new(None);
         let start = comp.render_frame(&p, 0.0);

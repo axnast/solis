@@ -62,7 +62,10 @@ impl Player {
     /// Open the default output device and start/resume playback.
     pub fn play(&mut self) -> Result<()> {
         {
-            let mut s = self.state.lock().map_err(|_| SolisError::other("player lock poisoned"))?;
+            let mut s = self
+                .state
+                .lock()
+                .map_err(|_| SolisError::other("player lock poisoned"))?;
             s.playing = true;
         }
         if self._stream.is_some() {
@@ -180,8 +183,10 @@ impl Recorder {
         let config = device
             .default_input_config()
             .map_err(|e| SolisError::other(format!("input config: {e}")))?;
-        self.channels.store(config.channels() as u64, Ordering::Relaxed);
-        self.sample_rate.store(config.sample_rate() as u64, Ordering::Relaxed);
+        self.channels
+            .store(config.channels() as u64, Ordering::Relaxed);
+        self.sample_rate
+            .store(config.sample_rate() as u64, Ordering::Relaxed);
         let captured = self.captured.clone();
         let active = self.active.clone();
         active.store(true, Ordering::Relaxed);

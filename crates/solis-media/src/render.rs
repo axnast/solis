@@ -5,7 +5,6 @@ use crate::ffmpeg::{drain_stderr, write_frame, Ffmpeg};
 use crate::timeline::Project;
 use solis_core::jobs::Progress;
 use solis_core::{Result, SolisError};
-use std::io::Write;
 use std::path::Path;
 
 #[derive(Debug, Clone)]
@@ -46,13 +45,22 @@ impl Default for ExportSettings {
 
 /// Render the project to an MP4 file using FFmpeg as the encoder.
 /// Progress is reported in permille; cancellation stops the encoder cleanly.
-pub fn export_mp4(project: &Project, settings: &ExportSettings, out: &Path, progress: &Progress) -> Result<()> {
+pub fn export_mp4(
+    project: &Project,
+    settings: &ExportSettings,
+    out: &Path,
+    progress: &Progress,
+) -> Result<()> {
     let ff = Ffmpeg::require()?;
-    let end = settings.end_secs.unwrap_or(project.duration).min(project.duration.max(settings.end_secs.unwrap_or(0.0)));
+    let end = settings
+        .end_secs
+        .unwrap_or(project.duration)
+        .min(project.duration.max(settings.end_secs.unwrap_or(0.0)));
     let end = if end <= 0.0 { project.duration } else { end };
     let total_frames = (((end - settings.start_secs) * settings.fps).round() as i64).max(1);
     let audio = settings.audio_wav.as_deref().map(Path::new);
-    let mut child = ff.spawn_rgba_encoder(out, settings.width, settings.height, settings.fps, audio)?;
+    let mut child =
+        ff.spawn_rgba_encoder(out, settings.width, settings.height, settings.fps, audio)?;
     let mut stdin = child
         .stdin
         .take()
@@ -90,7 +98,12 @@ pub fn export_mp4(project: &Project, settings: &ExportSettings, out: &Path, prog
 }
 
 /// Render a PNG image sequence (pure Rust, no FFmpeg needed).
-pub fn export_png_sequence(project: &Project, settings: &ExportSettings, dir: &Path, progress: &Progress) -> Result<usize> {
+pub fn export_png_sequence(
+    project: &Project,
+    settings: &ExportSettings,
+    dir: &Path,
+    progress: &Progress,
+) -> Result<usize> {
     std::fs::create_dir_all(dir).map_err(|e| solis_core::error::io_err(dir, e))?;
     let end = settings.end_secs.unwrap_or(project.duration);
     let total_frames = (((end - settings.start_secs) * settings.fps).round() as i64).max(1);
@@ -121,9 +134,27 @@ mod tests {
         let mut p = Project::new("t", 32, 32, 10.0);
         let ti = p.add_track(TrackKind::Video, "V1");
         let id = p.alloc_id();
-        p.tracks[ti].clips.push(crate::timeline::Clip::new(id, "red", MediaRef::SolidColor { r: 255, g: 0, b: 0, a: 255 }, 0.0, 0.3));
+        p.tracks[ti].clips.push(crate::timeline::Clip::new(
+            id,
+            "red",
+            MediaRef::SolidColor {
+                r: 255,
+                g: 0,
+                b: 0,
+                a: 255,
+            },
+            0.0,
+            0.3,
+        ));
         let dir = std::env::temp_dir().join(format!("solis-seq-{}", std::process::id()));
-        let settings = ExportSettings { width: 32, height: 32, fps: 10.0, start_secs: 0.0, end_secs: Some(0.3), ..Default::default() };
+        let settings = ExportSettings {
+            width: 32,
+            height: 32,
+            fps: 10.0,
+            start_secs: 0.0,
+            end_secs: Some(0.3),
+            ..Default::default()
+        };
         let n = export_png_sequence(&p, &settings, &dir, &Progress::new()).unwrap();
         assert_eq!(n, 3);
         assert!(dir.join("frame_000000.png").exists());

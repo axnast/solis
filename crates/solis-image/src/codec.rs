@@ -149,7 +149,7 @@ fn decode_png(bytes: &[u8]) -> Result<Surface> {
             out.data = data.to_vec();
         }
         png::ColorType::Rgb => {
-            for (i, px) in data.chunks_exact(3).enumerate() {
+            for (i, px) in data.as_chunks::<3>().0.iter().enumerate() {
                 let o = i * 4;
                 out.data[o] = px[0];
                 out.data[o + 1] = px[1];
@@ -158,7 +158,7 @@ fn decode_png(bytes: &[u8]) -> Result<Surface> {
             }
         }
         png::ColorType::GrayscaleAlpha => {
-            for (i, px) in data.chunks_exact(2).enumerate() {
+            for (i, px) in data.as_chunks::<2>().0.iter().enumerate() {
                 let o = i * 4;
                 out.data[o] = px[0];
                 out.data[o + 1] = px[0];
@@ -226,7 +226,13 @@ pub fn encode(s: &Surface, format: Format, quality: u8) -> Result<Vec<u8>> {
     match format {
         Format::Simg => Ok(encode_simg(s)),
         Format::Png => encode_png(s),
-        Format::Jpeg | Format::WebP | Format::Bmp | Format::Gif | Format::Tga | Format::Qoi | Format::Ico => {
+        Format::Jpeg
+        | Format::WebP
+        | Format::Bmp
+        | Format::Gif
+        | Format::Tga
+        | Format::Qoi
+        | Format::Ico => {
             let dynimg = image::RgbaImage::from_raw(s.width, s.height, s.data.clone())
                 .ok_or_else(|| SolisError::invalid("invalid surface buffer"))?;
             let mut cursor = Cursor::new(Vec::new());
@@ -241,7 +247,10 @@ pub fn encode(s: &Surface, format: Format, quality: u8) -> Result<Vec<u8>> {
                 Format::Ico => image::ImageFormat::Ico,
                 _ => unreachable!(),
             };
-            let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut cursor, quality.clamp(1, 100));
+            let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(
+                &mut cursor,
+                quality.clamp(1, 100),
+            );
             if format == Format::Jpeg {
                 enc.encode_image(&dyn_image.to_rgb8())
                     .map_err(|e| SolisError::other(format!("jpeg encode: {e}")))?;
@@ -322,7 +331,9 @@ pub fn decode_simg(bytes: &[u8]) -> Result<Surface> {
     let h = u32::from_le_bytes([bytes[14], bytes[15], bytes[16], bytes[17]]);
     let expected = w as usize * h as usize * 4;
     if expected > 512 * 1024 * 1024 {
-        return Err(SolisError::ResourceLimit(format!("image too large: {w}x{h}")));
+        return Err(SolisError::ResourceLimit(format!(
+            "image too large: {w}x{h}"
+        )));
     }
     let mut dec = ZlibDecoder::new(&bytes[18..]);
     let mut data = Vec::with_capacity(expected);

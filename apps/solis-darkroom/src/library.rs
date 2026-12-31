@@ -11,11 +11,14 @@ use std::path::{Path, PathBuf};
 /// Extensions Darkroom treats as importable photos (raster formats the shared codec
 /// decodes, plus camera RAW extensions handled by `solis_image::raw`).
 pub const IMAGE_EXTENSIONS: &[&str] = &[
-    "png", "jpg", "jpeg", "tif", "tiff", "bmp", "gif", "webp", "qoi", "tga", "exr", "hdr", "pnm", "ppm", "pgm", "simg",
+    "png", "jpg", "jpeg", "tif", "tiff", "bmp", "gif", "webp", "qoi", "tga", "exr", "hdr", "pnm",
+    "ppm", "pgm", "simg",
 ];
 
 pub fn is_supported_extension(path: &Path) -> bool {
-    let Some(ext) = path.extension().and_then(|e| e.to_str()) else { return false };
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
     let ext = ext.to_ascii_lowercase();
     raw::is_raw_extension(&ext) || IMAGE_EXTENSIONS.contains(&ext.as_str())
 }
@@ -36,7 +39,11 @@ pub fn scan_folder(root: &Path) -> (Vec<PathBuf>, Vec<String>) {
     let mut files = Vec::new();
     let mut errors = Vec::new();
     scan_into(root, 0, &mut files, &mut errors);
-    files.sort_by(|a, b| a.to_string_lossy().to_lowercase().cmp(&b.to_string_lossy().to_lowercase()));
+    files.sort_by(|a, b| {
+        a.to_string_lossy()
+            .to_lowercase()
+            .cmp(&b.to_string_lossy().to_lowercase())
+    });
     files.dedup();
     (files, errors)
 }
@@ -85,7 +92,11 @@ pub fn expand_paths(paths: &[PathBuf]) -> (Vec<PathBuf>, Vec<String>) {
             out.push(p.clone());
         }
     }
-    out.sort_by(|a, b| a.to_string_lossy().to_lowercase().cmp(&b.to_string_lossy().to_lowercase()));
+    out.sort_by(|a, b| {
+        a.to_string_lossy()
+            .to_lowercase()
+            .cmp(&b.to_string_lossy().to_lowercase())
+    });
     out.dedup();
     (out, errors)
 }
@@ -102,7 +113,11 @@ pub fn read_capture_meta(path: &Path) -> Result<CaptureMeta, String> {
         let raw_img = raw::decode_raw(&bytes).map_err(|e| e.to_string())?;
         return Ok(CaptureMeta {
             camera: Some(raw_img.camera.clone()).filter(|c| !c.trim().is_empty()),
-            iso: if raw_img.iso > 0 { Some(raw_img.iso) } else { None },
+            iso: if raw_img.iso > 0 {
+                Some(raw_img.iso)
+            } else {
+                None
+            },
             width: raw_img.width,
             height: raw_img.height,
             is_raw: true,
@@ -146,7 +161,12 @@ pub enum LoadPath {
 ///   applied on top as an sRGB edit.
 ///
 /// `raw_exposure` / `raw_temp` / `raw_tint` are the base RAW development values.
-pub fn load_original(path: &Path, raw_exposure: f32, raw_temp: f32, raw_tint: f32) -> Result<(Surface, LoadPath), String> {
+pub fn load_original(
+    path: &Path,
+    raw_exposure: f32,
+    raw_temp: f32,
+    raw_tint: f32,
+) -> Result<(Surface, LoadPath), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     if is_raw_path(path) {
         let raw_img = raw::decode_raw(&bytes).map_err(|e| format!("RAW decode failed: {e}"))?;
@@ -180,7 +200,11 @@ pub fn probe_batch<F: FnMut(usize, usize)>(paths: &[PathBuf], mut progress: F) -
         progress(i, total);
         let bytes = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
         let meta = read_capture_meta(p);
-        out.push(ProbedFile { path: p.clone(), meta, bytes });
+        out.push(ProbedFile {
+            path: p.clone(),
+            meta,
+            bytes,
+        });
     }
     progress(total, total);
     out
@@ -188,8 +212,14 @@ pub fn probe_batch<F: FnMut(usize, usize)>(paths: &[PathBuf], mut progress: F) -
 
 /// Messages from the background import thread.
 pub enum ImportEvent {
-    Progress { done: usize, total: usize },
-    Finished { files: Vec<ProbedFile>, errors: Vec<String> },
+    Progress {
+        done: usize,
+        total: usize,
+    },
+    Finished {
+        files: Vec<ProbedFile>,
+        errors: Vec<String>,
+    },
 }
 
 /// Background import scanner: walks dropped/selected paths, reads metadata, and
@@ -207,18 +237,29 @@ impl ImportWorker {
     pub fn spawn(paths: Vec<PathBuf>) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<ImportEvent>();
         let total = paths.len();
-        let _ = std::thread::Builder::new().name("solis-darkroom-import".into()).spawn(move || {
-            let (files, errors) = expand_paths(&paths);
-            let n = files.len();
-            let _ = tx.send(ImportEvent::Progress { done: 0, total: n });
-            let probed = probe_batch(&files, |done, total| {
-                if done % 4 == 0 {
-                    let _ = tx.send(ImportEvent::Progress { done, total });
-                }
+        let _ = std::thread::Builder::new()
+            .name("solis-darkroom-import".into())
+            .spawn(move || {
+                let (files, errors) = expand_paths(&paths);
+                let n = files.len();
+                let _ = tx.send(ImportEvent::Progress { done: 0, total: n });
+                let probed = probe_batch(&files, |done, total| {
+                    if done % 4 == 0 {
+                        let _ = tx.send(ImportEvent::Progress { done, total });
+                    }
+                });
+                let _ = tx.send(ImportEvent::Finished {
+                    files: probed,
+                    errors,
+                });
             });
-            let _ = tx.send(ImportEvent::Finished { files: probed, errors });
-        });
-        Self { rx, done: 0, total, finished: false, scan_errors: Vec::new() }
+        Self {
+            rx,
+            done: 0,
+            total,
+            finished: false,
+            scan_errors: Vec::new(),
+        }
     }
 
     /// Poll for progress; returns the probed files when the scan has finished.
@@ -263,7 +304,8 @@ mod tests {
     use solis_color::Rgba8;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("solis-darkroom-lib-{tag}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("solis-darkroom-lib-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -298,10 +340,16 @@ mod tests {
 
         let (files, errors) = scan_folder(&dir);
         assert!(errors.is_empty());
-        let names: Vec<String> = files.iter().map(|p| p.file_name().unwrap().to_string_lossy().to_string()).collect();
+        let names: Vec<String> = files
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
+            .collect();
         // Sorted by full path: <root>/b.png sorts before <root>/sub/... on every platform.
         assert_eq!(names, vec!["b.png", "a.png", "c.png", "fake.jpg"]);
-        let lowered: Vec<String> = files.iter().map(|p| p.to_string_lossy().to_lowercase()).collect();
+        let lowered: Vec<String> = files
+            .iter()
+            .map(|p| p.to_string_lossy().to_lowercase())
+            .collect();
         let mut sorted = lowered.clone();
         sorted.sort();
         assert_eq!(lowered, sorted, "scan results must be sorted by path");

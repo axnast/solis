@@ -115,7 +115,11 @@ pub fn rotate(src: &Surface, degrees: f32, background: Rgba8) -> Surface {
     // floating-point residue in sin/cos.
     let snap = |v: f32| -> u32 {
         let r = v.round();
-        if (v - r).abs() < 1e-3 { r as u32 } else { v.ceil() as u32 }
+        if (v - r).abs() < 1e-3 {
+            r as u32
+        } else {
+            v.ceil() as u32
+        }
     };
     let new_w = snap(w * c.abs() + h * s.abs()).max(1);
     let new_h = snap(w * s.abs() + h * c.abs()).max(1);
@@ -140,7 +144,11 @@ pub fn rotate(src: &Surface, degrees: f32, background: Rgba8) -> Surface {
                 col.to_f32(),
                 1.0,
             );
-            out.set(x, y, Rgba8::from_f32(out_c[0], out_c[1], out_c[2], out_c[3]));
+            out.set(
+                x,
+                y,
+                Rgba8::from_f32(out_c[0], out_c[1], out_c[2], out_c[3]),
+            );
         }
     }
     out

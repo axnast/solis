@@ -10,10 +10,14 @@ use solis_color::Rgba8;
 use solis_image::Surface;
 
 /// Resolve the font bytes + face index for a style from the database.
-pub fn resolve_font(fonts: &FontDatabase, style: &TextStyle) -> Option<(std::sync::Arc<Vec<u8>>, u32)> {
+pub fn resolve_font(
+    fonts: &FontDatabase,
+    style: &TextStyle,
+) -> Option<(std::sync::Arc<Vec<u8>>, u32)> {
     let id = fonts.query(&style.family, style.bold, style.italic)?;
-    fonts
-        .with_face_data(id, |data, index| (std::sync::Arc::new(data.to_vec()), index))
+    fonts.with_face_data(id, |data, index| {
+        (std::sync::Arc::new(data.to_vec()), index)
+    })
 }
 
 /// Render text to a new surface (transparent background) sized to the layout.
@@ -35,32 +39,41 @@ pub fn render_text(
         return None;
     }
     let mut out = Surface::new(w, h);
-    let baseline_offset = layout
-        .runs
-        .first()
-        .map(|r| r.ascent)
-        .unwrap_or(style.size);
+    let baseline_offset = layout.runs.first().map(|r| r.ascent).unwrap_or(style.size);
     for run in &layout.runs {
-        let line_top = run
-            .glyphs
-            .first()
-            .map(|g| g.y)
-            .unwrap_or(0.0);
+        let line_top = run.glyphs.first().map(|g| g.y).unwrap_or(0.0);
         let baseline_y = pad + line_top + baseline_offset;
         for g in &run.glyphs {
-            let Some(mask) = cache.get(&run.font_data, run.face_index, g.glyph_id, style.size) else {
+            let Some(mask) = cache.get(&run.font_data, run.face_index, g.glyph_id, style.size)
+            else {
                 continue;
             };
             let ox = (pad + g.x + mask.left as f32).round() as i32;
             let oy = (baseline_y - g.y + mask.top as f32).round() as i32;
-            blit_mask(&mut out, &mask.coverage, mask.width, mask.height, ox, oy, style.color);
+            blit_mask(
+                &mut out,
+                &mask.coverage,
+                mask.width,
+                mask.height,
+                ox,
+                oy,
+                style.color,
+            );
         }
     }
     Some(out)
 }
 
 /// Blend an 8-bit coverage mask of `color` onto `dst` at integer offset (source-over).
-pub fn blit_mask(dst: &mut Surface, coverage: &[u8], w: u32, h: u32, ox: i32, oy: i32, color: Rgba8) {
+pub fn blit_mask(
+    dst: &mut Surface,
+    coverage: &[u8],
+    w: u32,
+    h: u32,
+    ox: i32,
+    oy: i32,
+    color: Rgba8,
+) {
     for y in 0..h {
         let dy = oy + y as i32;
         if dy < 0 || dy >= dst.height as i32 {
@@ -114,11 +127,15 @@ mod tests {
             return; // No system fonts in this environment: nothing to render.
         }
         let mut cache = GlyphCache::new(256);
-        let style = TextStyle { size: 32.0, color: Rgba8::new(255, 255, 255, 255), ..Default::default() };
+        let style = TextStyle {
+            size: 32.0,
+            color: Rgba8::new(255, 255, 255, 255),
+            ..Default::default()
+        };
         let s = render_text(&fonts, &mut cache, "Solis", &style, 0.0);
         if let Some(s) = s {
             assert!(s.width > 10 && s.height > 10);
-            assert!(s.data.chunks_exact(4).any(|px| px[3] > 0));
+            assert!(s.data.as_chunks::<4>().0.iter().any(|px| px[3] > 0));
         }
     }
 }

@@ -85,7 +85,10 @@ mod tests {
         let store = RecoveryStore::new("test-recovery");
         let id = format!("unit-{}", std::process::id());
         store.checkpoint(&id, &vec![1, 2, 3]).unwrap();
-        assert!(store.pending().iter().any(|p| p.to_string_lossy().contains(&id)));
+        assert!(store
+            .pending()
+            .iter()
+            .any(|p| p.to_string_lossy().contains(&id)));
         store.clear(&id).unwrap();
     }
 }

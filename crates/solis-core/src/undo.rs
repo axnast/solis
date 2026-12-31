@@ -65,7 +65,9 @@ impl<T: Clone> UndoHistory<T> {
         // Coalescing: merge rapid same-label edits (e.g. slider drags) into one entry.
         if self.coalesce_window_ms > 0 {
             if let Some(last) = self.undo.back_mut() {
-                if last.label == label && now_ms.saturating_sub(last.stamp_ms) <= self.coalesce_window_ms {
+                if last.label == label
+                    && now_ms.saturating_sub(last.stamp_ms) <= self.coalesce_window_ms
+                {
                     last.state = state;
                     last.stamp_ms = now_ms;
                     return;

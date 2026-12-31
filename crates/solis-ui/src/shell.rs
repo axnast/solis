@@ -53,7 +53,12 @@ pub struct MenuItem {
 
 impl MenuItem {
     pub fn new(label: &'static str, action: ShellAction) -> Self {
-        Self { label, action, shortcut: None, separator_before: false }
+        Self {
+            label,
+            action,
+            shortcut: None,
+            separator_before: false,
+        }
     }
     pub fn with_shortcut(mut self, s: &str) -> Self {
         self.shortcut = Some(s.to_string());
@@ -108,7 +113,12 @@ impl AppShell {
         shortcuts.register("zoom_fit", "Fit to Window", KeyChord::ctrl("0"), "View");
         shortcuts.register("zoom_100", "Actual Size", KeyChord::ctrl("1"), "View");
         shortcuts.register("preferences", "Preferences", KeyChord::ctrl(","), "Edit");
-        shortcuts.register("shortcuts", "Keyboard Shortcuts", KeyChord::plain("F1"), "Help");
+        shortcuts.register(
+            "shortcuts",
+            "Keyboard Shortcuts",
+            KeyChord::plain("F1"),
+            "Help",
+        );
         shortcuts.register("quit", "Quit", KeyChord::ctrl("Q"), "File");
         Self {
             app_name: app_name.to_string(),
@@ -144,8 +154,15 @@ impl AppShell {
     }
 
     /// Register an app-specific shortcut and return its display label.
-    pub fn register_shortcut(&mut self, action: &str, description: &str, chord: KeyChord, category: &'static str) {
-        self.shortcuts.register(action, description, chord, category);
+    pub fn register_shortcut(
+        &mut self,
+        action: &str,
+        description: &str,
+        chord: KeyChord,
+        category: &'static str,
+    ) {
+        self.shortcuts
+            .register(action, description, chord, category);
     }
 
     /// Map a shortcut key name (from `KeyChord`) to egui's key.
@@ -178,10 +195,17 @@ impl AppShell {
                 ("preferences", ShellAction::Preferences),
             ];
             for (action, shell_action) in map {
-                let Some(binding) = self.shortcuts.bindings().iter().find(|b| b.action == action) else {
+                let Some(binding) = self
+                    .shortcuts
+                    .bindings()
+                    .iter()
+                    .find(|b| b.action == action)
+                else {
                     continue;
                 };
-                let Some(key) = Self::egui_key(binding.chord.key) else { continue };
+                let Some(key) = Self::egui_key(binding.chord.key) else {
+                    continue;
+                };
                 let mods = egui::Modifiers {
                     command: binding.chord.ctrl,
                     ctrl: binding.chord.ctrl,
@@ -362,13 +386,16 @@ impl AppShell {
                         }
                         for (cat, items) in by_cat {
                             ui.strong(cat);
-                            egui::Grid::new(format!("shortcuts-{cat}")).num_columns(2).striped(true).show(ui, |ui| {
-                                for (desc, chord) in items {
-                                    ui.label(desc);
-                                    ui.monospace(chord);
-                                    ui.end_row();
-                                }
-                            });
+                            egui::Grid::new(format!("shortcuts-{cat}"))
+                                .num_columns(2)
+                                .striped(true)
+                                .show(ui, |ui| {
+                                    for (desc, chord) in items {
+                                        ui.label(desc);
+                                        ui.monospace(chord);
+                                        ui.end_row();
+                                    }
+                                });
                             ui.add_space(8.0);
                         }
                     });
@@ -377,25 +404,31 @@ impl AppShell {
         }
         if self.show_about {
             let mut open = self.show_about;
-            egui::Window::new("About").open(&mut open).resizable(false).show(ctx, |ui| {
-                let mark = crate::branding::mark(&self.app_id);
-                ui.horizontal(|ui| {
-                    if let Some(h) = crate::branding::texture(ctx, &self.app_id) {
-                        ui.add(egui::Image::new((h.id(), egui::vec2(96.0, 96.0))));
-                    }
-                    ui.vertical(|ui| {
-                        ui.heading(format!("Solis {}", self.app_name));
-                        ui.label(format!("Version {}", self.app_version));
-                        if let Some(m) = mark {
-                            ui.label(egui::RichText::new(format!("App tag: {}", m.initials)).monospace());
+            egui::Window::new("About")
+                .open(&mut open)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    let mark = crate::branding::mark(&self.app_id);
+                    ui.horizontal(|ui| {
+                        if let Some(h) = crate::branding::texture(ctx, &self.app_id) {
+                            ui.add(egui::Image::new((h.id(), egui::vec2(96.0, 96.0))));
                         }
+                        ui.vertical(|ui| {
+                            ui.heading(format!("Solis {}", self.app_name));
+                            ui.label(format!("Version {}", self.app_version));
+                            if let Some(m) = mark {
+                                ui.label(
+                                    egui::RichText::new(format!("App tag: {}", m.initials))
+                                        .monospace(),
+                                );
+                            }
+                        });
                     });
+                    ui.separator();
+                    ui.label("Part of the Solis creative ecosystem.");
+                    ui.label("Runs entirely offline. No accounts, telemetry or network access.");
+                    ui.label("License: MIT.");
                 });
-                ui.separator();
-                ui.label("Part of the Solis creative ecosystem.");
-                ui.label("Runs entirely offline. No accounts, telemetry or network access.");
-                ui.label("License: MIT.");
-            });
             self.show_about = open;
         }
         if self.show_family {
@@ -410,7 +443,9 @@ impl AppShell {
                         }
                         ui.vertical(|ui| {
                             ui.heading("Solis");
-                            ui.label(egui::RichText::new("One ecosystem, one design language.").weak());
+                            ui.label(
+                                egui::RichText::new("One ecosystem, one design language.").weak(),
+                            );
                         });
                     });
                     ui.separator();
@@ -423,7 +458,10 @@ impl AppShell {
                                 for m in crate::branding::APP_MARKS {
                                     match crate::branding::texture(ctx, m.id) {
                                         Some(h) => {
-                                            ui.add(egui::Image::new((h.id(), egui::vec2(48.0, 48.0))));
+                                            ui.add(egui::Image::new((
+                                                h.id(),
+                                                egui::vec2(48.0, 48.0),
+                                            )));
                                         }
                                         None => {
                                             ui.label("—");

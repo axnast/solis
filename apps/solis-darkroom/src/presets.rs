@@ -19,12 +19,21 @@ pub struct Preset {
 
 impl Preset {
     pub fn new(name: &str, description: &str, settings: DevelopSettings) -> Self {
-        Self { name: name.to_string(), description: description.to_string(), settings, builtin: true }
+        Self {
+            name: name.to_string(),
+            description: description.to_string(),
+            settings,
+            builtin: true,
+        }
     }
 }
 
 fn band(hue: f32, sat: f32, lum: f32) -> HslBand {
-    HslBand { hue, saturation: sat, luminance: lum }
+    HslBand {
+        hue,
+        saturation: sat,
+        luminance: lum,
+    }
 }
 
 /// The presets shipped with the app.
@@ -46,7 +55,12 @@ pub fn builtin_presets() -> Vec<Preset> {
             saturation: 6.0,
             clarity: 24.0,
             blacks: -12.0,
-            sharpening: Sharpening { amount: 40.0, radius: 1.0, detail: 30.0, masking: 10.0 },
+            sharpening: Sharpening {
+                amount: 40.0,
+                radius: 1.0,
+                detail: 30.0,
+                masking: 10.0,
+            },
             ..Default::default()
         },
     ));
@@ -61,7 +75,13 @@ pub fn builtin_presets() -> Vec<Preset> {
             blacks: 22.0,
             vibrance: 10.0,
             tone_curve: vec![[0.0, 0.10], [0.5, 0.52], [1.0, 0.94]],
-            split_toning: SplitToning { shadow_hue: 200.0, shadow_saturation: 14.0, highlight_hue: 40.0, highlight_saturation: 8.0, balance: 0.0 },
+            split_toning: SplitToning {
+                shadow_hue: 200.0,
+                shadow_saturation: 14.0,
+                highlight_hue: 40.0,
+                highlight_saturation: 8.0,
+                balance: 0.0,
+            },
             ..Default::default()
         },
     ));
@@ -74,9 +94,20 @@ pub fn builtin_presets() -> Vec<Preset> {
             contrast: 22.0,
             clarity: 18.0,
             tone_curve: vec![[0.0, 0.0], [0.25, 0.20], [0.75, 0.82], [1.0, 1.0]],
-            split_toning: SplitToning { shadow_hue: 220.0, shadow_saturation: 18.0, highlight_hue: 45.0, highlight_saturation: 6.0, balance: -10.0 },
+            split_toning: SplitToning {
+                shadow_hue: 220.0,
+                shadow_saturation: 18.0,
+                highlight_hue: 45.0,
+                highlight_saturation: 6.0,
+                balance: -10.0,
+            },
             grain: 18.0,
-            sharpening: Sharpening { amount: 35.0, radius: 1.2, detail: 40.0, masking: 0.0 },
+            sharpening: Sharpening {
+                amount: 35.0,
+                radius: 1.2,
+                detail: 40.0,
+                masking: 0.0,
+            },
             ..Default::default()
         },
     ));
@@ -93,7 +124,12 @@ pub fn builtin_presets() -> Vec<Preset> {
             tint: 4.0,
             vibrance: 14.0,
             clarity: -8.0,
-            sharpening: Sharpening { amount: 22.0, radius: 1.4, detail: 20.0, masking: 55.0 },
+            sharpening: Sharpening {
+                amount: 22.0,
+                radius: 1.4,
+                detail: 20.0,
+                masking: 55.0,
+            },
             noise_reduction: 18.0,
             hsl: crate::develop::Hsl {
                 orange: band(2.0, 10.0, 6.0),
@@ -117,7 +153,12 @@ pub fn builtin_presets() -> Vec<Preset> {
             clarity: 30.0,
             dehaze: 14.0,
             lens_vignette: -18.0,
-            sharpening: Sharpening { amount: 55.0, radius: 1.0, detail: 45.0, masking: 20.0 },
+            sharpening: Sharpening {
+                amount: 55.0,
+                radius: 1.0,
+                detail: 45.0,
+                masking: 20.0,
+            },
             hsl: crate::develop::Hsl {
                 blue: band(-4.0, 22.0, -10.0),
                 aqua: band(-2.0, 16.0, -6.0),
@@ -138,7 +179,13 @@ pub fn builtin_presets() -> Vec<Preset> {
             highlights: 6.0,
             shadows: 16.0,
             vibrance: 20.0,
-            split_toning: SplitToning { shadow_hue: 215.0, shadow_saturation: 12.0, highlight_hue: 38.0, highlight_saturation: 24.0, balance: 20.0 },
+            split_toning: SplitToning {
+                shadow_hue: 215.0,
+                shadow_saturation: 12.0,
+                highlight_hue: 38.0,
+                highlight_saturation: 24.0,
+                balance: 20.0,
+            },
             ..Default::default()
         },
     ));
@@ -156,7 +203,13 @@ pub fn builtin_presets() -> Vec<Preset> {
             vibrance: 12.0,
             noise_reduction: 55.0,
             noise_detail: 40.0,
-            split_toning: SplitToning { shadow_hue: 230.0, shadow_saturation: 26.0, highlight_hue: 190.0, highlight_saturation: 10.0, balance: 0.0 },
+            split_toning: SplitToning {
+                shadow_hue: 230.0,
+                shadow_saturation: 26.0,
+                highlight_hue: 190.0,
+                highlight_saturation: 10.0,
+                balance: 0.0,
+            },
             ..Default::default()
         },
     ));
@@ -171,7 +224,12 @@ pub fn builtin_presets() -> Vec<Preset> {
             shadows: 30.0,
             whites: 20.0,
             vibrance: 8.0,
-            sharpening: Sharpening { amount: 28.0, radius: 1.0, detail: 25.0, masking: 0.0 },
+            sharpening: Sharpening {
+                amount: 28.0,
+                radius: 1.0,
+                detail: 25.0,
+                masking: 0.0,
+            },
             ..Default::default()
         },
     ));
@@ -179,7 +237,15 @@ pub fn builtin_presets() -> Vec<Preset> {
     out.push(Preset::new(
         "Square crop",
         "1:1 centred crop with the edit stack untouched.",
-        DevelopSettings { crop: Crop { x: 0.1667, y: 0.0, w: 0.6666, h: 1.0 }, ..Default::default() },
+        DevelopSettings {
+            crop: Crop {
+                x: 0.1667,
+                y: 0.0,
+                w: 0.6666,
+                h: 1.0,
+            },
+            ..Default::default()
+        },
     ));
 
     out
@@ -188,7 +254,9 @@ pub fn builtin_presets() -> Vec<Preset> {
 /// Look up a built-in preset by name (case-insensitive).
 pub fn find_builtin(name: &str) -> Option<Preset> {
     let n = name.trim().to_lowercase();
-    builtin_presets().into_iter().find(|p| p.name.to_lowercase() == n)
+    builtin_presets()
+        .into_iter()
+        .find(|p| p.name.to_lowercase() == n)
 }
 
 /// Apply a preset to settings, returning the merged result.
@@ -263,7 +331,11 @@ pub struct PresetStore {
 
 impl PresetStore {
     pub fn new(dir: PathBuf) -> Self {
-        let mut s = Self { dir, user: Vec::new(), errors: Vec::new() };
+        let mut s = Self {
+            dir,
+            user: Vec::new(),
+            errors: Vec::new(),
+        };
         s.reload();
         s
     }
@@ -282,7 +354,12 @@ impl PresetStore {
         };
         for entry in rd.flatten() {
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("json")) != Some(true) {
+            if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.eq_ignore_ascii_case("json"))
+                != Some(true)
+            {
                 continue;
             }
             match load_user_preset(&path) {
@@ -294,7 +371,7 @@ impl PresetStore {
                 }
             }
         }
-        self.user.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        self.user.sort_by_key(|a| a.name.to_lowercase());
     }
 
     /// All presets: built-ins first, then user presets.
@@ -315,7 +392,9 @@ impl PresetStore {
     ///
     /// The dialog uses this to warn before a user preset shadows a built-in name.
     pub fn find(&self, name: &str) -> Option<Preset> {
-        self.all().into_iter().find(|p| p.name.eq_ignore_ascii_case(name.trim()))
+        self.all()
+            .into_iter()
+            .find(|p| p.name.eq_ignore_ascii_case(name.trim()))
     }
 
     /// Save the given settings as a named user preset. Overwrites same-named presets.
@@ -325,7 +404,10 @@ impl PresetStore {
             return Err("preset name must not be empty".into());
         }
         std::fs::create_dir_all(&self.dir).map_err(|e| format!("{}: {e}", self.dir.display()))?;
-        let up = UserPreset { name: name.to_string(), settings: settings.clone() };
+        let up = UserPreset {
+            name: name.to_string(),
+            settings: settings.clone(),
+        };
         let path = self.dir.join(format!("{}.json", sanitize_file_stem(name)));
         let json = serde_json::to_string_pretty(&up).map_err(|e| e.to_string())?;
         solis_core::error::write_file_atomic(&path, json.as_bytes()).map_err(|e| e.to_string())?;
@@ -348,7 +430,9 @@ impl PresetStore {
 
     /// True when a user preset with that name exists.
     pub fn has_user_preset(&self, name: &str) -> bool {
-        self.user.iter().any(|u| u.name.eq_ignore_ascii_case(name.trim()))
+        self.user
+            .iter()
+            .any(|u| u.name.eq_ignore_ascii_case(name.trim()))
     }
 }
 
@@ -380,7 +464,10 @@ mod tests {
     use super::*;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("solis-darkroom-presets-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!(
+            "solis-darkroom-presets-{tag}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -388,7 +475,11 @@ mod tests {
     #[test]
     fn builtin_presets_are_named_and_non_identity() {
         let presets = builtin_presets();
-        assert!(presets.len() >= 8, "expected several built-ins, got {}", presets.len());
+        assert!(
+            presets.len() >= 8,
+            "expected several built-ins, got {}",
+            presets.len()
+        );
         for p in &presets {
             assert!(!p.name.is_empty());
             assert!(p.builtin);
@@ -404,15 +495,30 @@ mod tests {
     fn apply_preset_changes_pixels_and_keeps_user_crop() {
         use solis_color::Rgba8;
         use solis_image::Surface;
-        let mut current = DevelopSettings { crop: Crop { x: 0.25, y: 0.0, w: 0.5, h: 1.0 }, ..Default::default() };
+        let mut current = DevelopSettings {
+            crop: Crop {
+                x: 0.25,
+                y: 0.0,
+                w: 0.5,
+                h: 1.0,
+            },
+            ..Default::default()
+        };
         let p = find_builtin("punchy").unwrap();
         let merged = apply_preset(&current, &p);
-        assert_eq!(merged.crop, current.crop, "crop must survive a non-crop preset");
+        assert_eq!(
+            merged.crop, current.crop,
+            "crop must survive a non-crop preset"
+        );
         assert!((merged.contrast - 28.0).abs() < 1e-6);
 
         let src = Surface::filled(4, 4, Rgba8::new(120, 120, 120, 255));
         let out = merged.apply(&src);
-        assert_ne!(out.get(0, 0), src.get(0, 0), "preset must visibly change pixels");
+        assert_ne!(
+            out.get(0, 0),
+            src.get(0, 0),
+            "preset must visibly change pixels"
+        );
 
         // The crop-only preset overrides the crop.
         current.crop = Crop::default();
@@ -432,24 +538,40 @@ mod tests {
         neutral.split_toning = SplitToning::default();
         let out = neutral.apply(&src);
         let c = out.get(0, 0);
-        assert!((c.r as i32 - c.b as i32).abs() < 6, "desaturation left colour: {c:?}");
+        assert!(
+            (c.r as i32 - c.b as i32).abs() < 6,
+            "desaturation left colour: {c:?}"
+        );
         // With the preset's cool shadow tint the shadows lean blue, as documented.
         let tinted = p.settings.apply(&src).get(0, 0);
-        assert!(tinted.b >= tinted.r, "B&W preset shadow tint should be cool: {tinted:?}");
+        assert!(
+            tinted.b >= tinted.r,
+            "B&W preset shadow tint should be cool: {tinted:?}"
+        );
     }
 
     #[test]
     fn merge_preset_only_overrides_non_defaults() {
-        let current = DevelopSettings { exposure: 2.0, saturation: 30.0, ..Default::default() };
+        let current = DevelopSettings {
+            exposure: 2.0,
+            saturation: 30.0,
+            ..Default::default()
+        };
         // A hypothetical preset that only sets contrast.
         let p = Preset {
             name: "Contrast only".into(),
             description: String::new(),
-            settings: DevelopSettings { contrast: 15.0, ..Default::default() },
+            settings: DevelopSettings {
+                contrast: 15.0,
+                ..Default::default()
+            },
             builtin: false,
         };
         let merged = merge_preset(&current, &p);
-        assert!((merged.exposure - 2.0).abs() < 1e-6, "existing exposure must survive");
+        assert!(
+            (merged.exposure - 2.0).abs() < 1e-6,
+            "existing exposure must survive"
+        );
         assert!((merged.saturation - 30.0).abs() < 1e-6);
         assert!((merged.contrast - 15.0).abs() < 1e-6);
     }
@@ -460,7 +582,11 @@ mod tests {
         let mut store = PresetStore::new(dir.clone());
         assert!(store.user.is_empty());
 
-        let settings = DevelopSettings { exposure: 1.25, contrast: -12.0, ..Default::default() };
+        let settings = DevelopSettings {
+            exposure: 1.25,
+            contrast: -12.0,
+            ..Default::default()
+        };
         let path = store.save("My look / v2", &settings).unwrap();
         assert!(path.exists(), "preset file must be written");
         assert_eq!(store.user.len(), 1);
@@ -468,7 +594,9 @@ mod tests {
 
         // A fresh store reads it back from disk.
         let store2 = PresetStore::new(dir.clone());
-        let found = store2.find("my look / v2").expect("preset should be found case-insensitively");
+        let found = store2
+            .find("my look / v2")
+            .expect("preset should be found case-insensitively");
         assert!(!found.builtin);
         assert!((found.settings.exposure - 1.25).abs() < 1e-6);
         assert_eq!(found.settings.contrast, -12.0);
@@ -483,7 +611,15 @@ mod tests {
     fn preset_store_lists_builtins_before_user() {
         let dir = temp_dir("order");
         let mut store = PresetStore::new(dir.clone());
-        store.save("AAA user", &DevelopSettings { contrast: 5.0, ..Default::default() }).unwrap();
+        store
+            .save(
+                "AAA user",
+                &DevelopSettings {
+                    contrast: 5.0,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
         let all = store.all();
         assert!(all[0].builtin);
         assert_eq!(all.last().unwrap().name, "AAA user");

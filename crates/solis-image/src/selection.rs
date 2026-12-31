@@ -12,11 +12,19 @@ pub struct Selection {
 
 impl Selection {
     pub fn empty(width: u32, height: u32) -> Self {
-        Self { width, height, mask: vec![0; width as usize * height as usize] }
+        Self {
+            width,
+            height,
+            mask: vec![0; width as usize * height as usize],
+        }
     }
 
     pub fn full(width: u32, height: u32) -> Self {
-        Self { width, height, mask: vec![255; width as usize * height as usize] }
+        Self {
+            width,
+            height,
+            mask: vec![255; width as usize * height as usize],
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -170,7 +178,11 @@ impl Selection {
                     }
                 }
                 self.mask[(y * w + x) as usize] = if dilate {
-                    if all { 255 } else { best }
+                    if all {
+                        255
+                    } else {
+                        best
+                    }
                 } else if any {
                     255
                 } else {
@@ -211,7 +223,7 @@ pub fn box_blur_u8(data: &mut [u8], w: u32, h: u32, radius: u32) {
         for x in -r..=r {
             sum += src[(y * wi + x.clamp(0, wi - 1)) as usize] as i32;
         }
-        let win = (2 * r + 1) as i32;
+        let win = 2 * r + 1;
         for x in 0..wi {
             tmp[(y * wi + x) as usize] = (sum / win).clamp(0, 255) as u8;
             let out_x = (x - r).clamp(0, wi - 1);
@@ -225,7 +237,7 @@ pub fn box_blur_u8(data: &mut [u8], w: u32, h: u32, radius: u32) {
         for y in -r..=r {
             sum += tmp[(y.clamp(0, hi - 1) * wi + x) as usize] as i32;
         }
-        let win = (2 * r + 1) as i32;
+        let win = 2 * r + 1;
         for y in 0..hi {
             data[(y * wi + x) as usize] = (sum / win).clamp(0, 255) as u8;
             let out_y = (y - r).clamp(0, hi - 1);

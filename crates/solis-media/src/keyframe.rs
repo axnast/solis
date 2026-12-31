@@ -45,7 +45,11 @@ pub fn eval_property(keys: &[Keyframe], property: &str, t: f64, default: f32) ->
     if relevant.is_empty() {
         return default;
     }
-    relevant.sort_by(|a, b| a.time.partial_cmp(&b.time).unwrap_or(std::cmp::Ordering::Equal));
+    relevant.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     if t <= relevant[0].time {
         return relevant[0].value;
     }
@@ -89,12 +93,20 @@ mod tests {
     use super::*;
 
     fn kf(prop: &str, time: f64, value: f32, interp: &str) -> Keyframe {
-        Keyframe { property: prop.into(), time, value, interp: interp.into() }
+        Keyframe {
+            property: prop.into(),
+            time,
+            value,
+            interp: interp.into(),
+        }
     }
 
     #[test]
     fn linear_interpolation() {
-        let keys = vec![kf("opacity", 0.0, 0.0, "linear"), kf("opacity", 2.0, 1.0, "linear")];
+        let keys = vec![
+            kf("opacity", 0.0, 0.0, "linear"),
+            kf("opacity", 2.0, 1.0, "linear"),
+        ];
         assert!((eval_property(&keys, "opacity", 1.0, 0.5) - 0.5).abs() < 1e-5);
     }
     #[test]

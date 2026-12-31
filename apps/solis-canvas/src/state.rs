@@ -84,17 +84,61 @@ pub struct FilterPreset {
 pub fn filter_presets() -> Vec<FilterPreset> {
     use crate::ops::FilterKind::*;
     vec![
-        FilterPreset { name: "Soft focus", kind: GaussianBlur, amount: 2.5 },
-        FilterPreset { name: "Dream glow", kind: UnsharpMask, amount: 0.6 },
-        FilterPreset { name: "Crisp detail", kind: Sharpen, amount: 1.6 },
-        FilterPreset { name: "Film grain", kind: AddNoise, amount: 9.0 },
-        FilterPreset { name: "Newsprint", kind: Posterize, amount: 4.0 },
-        FilterPreset { name: "High contrast line art", kind: FindEdges, amount: 1.0 },
-        FilterPreset { name: "Mosaic", kind: Pixelate, amount: 14.0 },
-        FilterPreset { name: "Noir", kind: Grayscale, amount: 1.0 },
-        FilterPreset { name: "Vintage", kind: Sepia, amount: 1.0 },
-        FilterPreset { name: "Lens vignette", kind: Vignette, amount: 45.0 },
-        FilterPreset { name: "Stamped metal", kind: Emboss, amount: 1.0 },
+        FilterPreset {
+            name: "Soft focus",
+            kind: GaussianBlur,
+            amount: 2.5,
+        },
+        FilterPreset {
+            name: "Dream glow",
+            kind: UnsharpMask,
+            amount: 0.6,
+        },
+        FilterPreset {
+            name: "Crisp detail",
+            kind: Sharpen,
+            amount: 1.6,
+        },
+        FilterPreset {
+            name: "Film grain",
+            kind: AddNoise,
+            amount: 9.0,
+        },
+        FilterPreset {
+            name: "Newsprint",
+            kind: Posterize,
+            amount: 4.0,
+        },
+        FilterPreset {
+            name: "High contrast line art",
+            kind: FindEdges,
+            amount: 1.0,
+        },
+        FilterPreset {
+            name: "Mosaic",
+            kind: Pixelate,
+            amount: 14.0,
+        },
+        FilterPreset {
+            name: "Noir",
+            kind: Grayscale,
+            amount: 1.0,
+        },
+        FilterPreset {
+            name: "Vintage",
+            kind: Sepia,
+            amount: 1.0,
+        },
+        FilterPreset {
+            name: "Lens vignette",
+            kind: Vignette,
+            amount: 45.0,
+        },
+        FilterPreset {
+            name: "Stamped metal",
+            kind: Emboss,
+            amount: 1.0,
+        },
     ]
 }
 
@@ -228,7 +272,10 @@ pub fn recent_labels(host: &ProjectHost<Document>) -> Vec<(String, String)> {
         .rev()
         .take(12)
         .map(|p| {
-            let name = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let name = p
+                .file_name()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default();
             (name, p.to_string_lossy().to_string())
         })
         .collect()
@@ -345,7 +392,10 @@ mod tests {
     fn notice_is_visible_until_expiry() {
         let mut st = CanvasState::default();
         st.notify("hello", true);
-        assert_eq!(st.notice_visible().map(|(m, ok)| (m.as_str(), *ok)), Some(("hello", true)));
+        assert_eq!(
+            st.notice_visible().map(|(m, ok)| (m.as_str(), *ok)),
+            Some(("hello", true))
+        );
         st.notice_until_ms = 0;
         assert!(st.notice_visible().is_none());
     }

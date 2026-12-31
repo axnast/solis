@@ -177,7 +177,11 @@ mod tests {
     #[test]
     fn help_entries_are_non_empty_and_searchable() {
         let entries = help_entries();
-        assert!(entries.len() >= 12, "expected a useful number of help topics, got {}", entries.len());
+        assert!(
+            entries.len() >= 12,
+            "expected a useful number of help topics, got {}",
+            entries.len()
+        );
         for e in &entries {
             assert!(!e.title.is_empty());
             assert!(e.body.len() > 20, "topic '{}' has too little text", e.title);
@@ -185,19 +189,31 @@ mod tests {
         let hits = solis_ui::help::search_entries(&entries, "preset");
         assert!(!hits.is_empty(), "search for 'preset' must find a topic");
         assert!(entries.iter().any(|e| e.title.contains("non-destructive")));
-        assert!(entries.iter().any(|e| e.title.contains("Known") || e.body.contains("never modified")));
+        assert!(entries
+            .iter()
+            .any(|e| e.title.contains("Known") || e.body.contains("never modified")));
     }
 
     #[test]
     fn limitations_are_honest_and_cover_required_topics() {
         let lims = limitations();
         assert!(lims.len() >= 8);
-        let all: String = lims.iter().map(|(t, b)| format!("{t} {b}")).collect::<Vec<_>>().join(" ").to_lowercase();
-        for needle in ["bilinear", "icc", "cmyk", "panorama", "hdr", "face", "cloud", "gpu", "denoise"] {
+        let all: String = lims
+            .iter()
+            .map(|(t, b)| format!("{t} {b}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
+        for needle in [
+            "bilinear", "icc", "cmyk", "panorama", "hdr", "face", "cloud", "gpu", "denoise",
+        ] {
             assert!(all.contains(needle), "limitations must mention '{needle}'");
         }
         for (t, b) in &lims {
-            assert!(!t.is_empty() && b.len() > 30, "limitation '{t}' needs a real explanation");
+            assert!(
+                !t.is_empty() && b.len() > 30,
+                "limitation '{t}' needs a real explanation"
+            );
         }
     }
 }

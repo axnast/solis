@@ -66,7 +66,11 @@ impl PaintStyle {
 
     /// Build the four-stop black/foreground ramp used by the default gradient picker.
     pub fn two_stop_linear(from: Point, to: Point, a: Rgba8, b: Rgba8) -> Self {
-        PaintStyle::Linear { from, to, stops: vec![(0.0, a), (1.0, b)] }
+        PaintStyle::Linear {
+            from,
+            to,
+            stops: vec![(0.0, a), (1.0, b)],
+        }
     }
 
     pub fn kind_name(&self) -> &'static str {
@@ -89,7 +93,11 @@ impl PaintStyle {
             }
             PaintStyle::None => (Rgba8::BLACK, Rgba8::WHITE),
         };
-        PaintStyle::Linear { from, to, stops: vec![(0.0, a), (1.0, b)] }
+        PaintStyle::Linear {
+            from,
+            to,
+            stops: vec![(0.0, a), (1.0, b)],
+        }
     }
 
     /// Convert to a radial gradient centred at `center` with `radius`.
@@ -103,7 +111,11 @@ impl PaintStyle {
             }
             PaintStyle::None => (Rgba8::BLACK, Rgba8::WHITE),
         };
-        PaintStyle::Radial { center, radius: radius.max(0.01), stops: vec![(0.0, a), (1.0, b)] }
+        PaintStyle::Radial {
+            center,
+            radius: radius.max(0.01),
+            stops: vec![(0.0, a), (1.0, b)],
+        }
     }
 
     /// True if this paint is a gradient (linear or radial).
@@ -158,10 +170,19 @@ impl Default for StrokePaint {
 
 impl StrokePaint {
     pub fn solid(color: Rgba8, width: f32) -> Self {
-        Self { paint: PaintStyle::Solid(color), width, ..Default::default() }
+        Self {
+            paint: PaintStyle::Solid(color),
+            width,
+            ..Default::default()
+        }
     }
     pub fn style(&self) -> StrokeStyle {
-        StrokeStyle { width: self.width, join: self.join, cap: self.cap, miter_limit: self.miter_limit }
+        StrokeStyle {
+            width: self.width,
+            join: self.join,
+            cap: self.cap,
+            miter_limit: self.miter_limit,
+        }
     }
     pub fn is_visible(&self) -> bool {
         self.paint.is_visible() && self.width > 0.0
@@ -169,7 +190,7 @@ impl StrokePaint {
 
     /// Parse an SVG `stroke-dasharray`-style string ("4 2", "4,2") into the pattern.
     pub fn dash_from_str(s: &str) -> Vec<f32> {
-        s.split(|c: char| c == ' ' || c == ',' || c == ';')
+        s.split([' ', ',', ';'])
             .filter_map(|t| t.trim().parse::<f32>().ok())
             .filter(|v| *v > 0.0)
             .collect()
@@ -177,7 +198,11 @@ impl StrokePaint {
 
     /// Serialize the dash pattern back into a space-separated string.
     pub fn dash_to_str(&self) -> String {
-        self.dash.iter().map(|v| format!("{v:.2}")).collect::<Vec<_>>().join(" ")
+        self.dash
+            .iter()
+            .map(|v| format!("{v:.2}"))
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }
 
@@ -282,7 +307,12 @@ impl Default for FillStroke {
 
 impl FillStroke {
     pub fn filled(color: Rgba8) -> Self {
-        Self { fill: PaintStyle::Solid(color), opacity: 1.0, blend: "Normal".into(), ..Default::default() }
+        Self {
+            fill: PaintStyle::Solid(color),
+            opacity: 1.0,
+            blend: "Normal".into(),
+            ..Default::default()
+        }
     }
     pub fn stroked(color: Rgba8, width: f32) -> Self {
         Self {
@@ -310,13 +340,54 @@ impl FillStroke {
 /// Live shape parameters kept alongside the baked path so shapes stay editable.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum LiveShape {
-    Rect { x: f32, y: f32, w: f32, h: f32, corner: f32 },
-    Ellipse { cx: f32, cy: f32, rx: f32, ry: f32 },
-    Polygon { cx: f32, cy: f32, r: f32, sides: u32, rotation: f32 },
-    Star { cx: f32, cy: f32, r_outer: f32, r_inner: f32, points: u32, rotation: f32 },
-    Line { x0: f32, y0: f32, x1: f32, y1: f32 },
-    Spiral { cx: f32, cy: f32, r: f32, turns: f32 },
-    Arc { cx: f32, cy: f32, rx: f32, ry: f32, start_deg: f32, sweep_deg: f32 },
+    Rect {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        corner: f32,
+    },
+    Ellipse {
+        cx: f32,
+        cy: f32,
+        rx: f32,
+        ry: f32,
+    },
+    Polygon {
+        cx: f32,
+        cy: f32,
+        r: f32,
+        sides: u32,
+        rotation: f32,
+    },
+    Star {
+        cx: f32,
+        cy: f32,
+        r_outer: f32,
+        r_inner: f32,
+        points: u32,
+        rotation: f32,
+    },
+    Line {
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+    },
+    Spiral {
+        cx: f32,
+        cy: f32,
+        r: f32,
+        turns: f32,
+    },
+    Arc {
+        cx: f32,
+        cy: f32,
+        rx: f32,
+        ry: f32,
+        start_deg: f32,
+        sweep_deg: f32,
+    },
 }
 
 impl LiveShape {
@@ -325,10 +396,27 @@ impl LiveShape {
         match *self {
             LiveShape::Rect { x, y, w, h, corner } => rounded_rect(x, y, w, h, corner),
             LiveShape::Ellipse { cx, cy, rx, ry } => Path::ellipse(Point::new(cx, cy), rx, ry),
-            LiveShape::Polygon { cx, cy, r, sides, rotation } => polygon(Point::new(cx, cy), r, sides.max(3), rotation),
-            LiveShape::Star { cx, cy, r_outer, r_inner, points, rotation } => {
-                star(Point::new(cx, cy), r_outer, r_inner, points.max(3), rotation)
-            }
+            LiveShape::Polygon {
+                cx,
+                cy,
+                r,
+                sides,
+                rotation,
+            } => polygon(Point::new(cx, cy), r, sides.max(3), rotation),
+            LiveShape::Star {
+                cx,
+                cy,
+                r_outer,
+                r_inner,
+                points,
+                rotation,
+            } => star(
+                Point::new(cx, cy),
+                r_outer,
+                r_inner,
+                points.max(3),
+                rotation,
+            ),
             LiveShape::Line { x0, y0, x1, y1 } => {
                 let mut p = Path::new();
                 let mut sp = solis_geom::SubPath::start(Point::new(x0, y0));
@@ -337,10 +425,15 @@ impl LiveShape {
                 p
             }
             LiveShape::Spiral { cx, cy, r, turns } => spiral(Point::new(cx, cy), r, turns),
-            LiveShape::Arc { cx, cy, rx, ry, start_deg, sweep_deg } => {
-                arc(Point::new(cx, cy), rx, ry, start_deg, sweep_deg)
-            }
-}
+            LiveShape::Arc {
+                cx,
+                cy,
+                rx,
+                ry,
+                start_deg,
+                sweep_deg,
+            } => arc(Point::new(cx, cy), rx, ry, start_deg, sweep_deg),
+        }
     }
 
     pub fn kind_name(&self) -> &'static str {
@@ -509,7 +602,14 @@ pub struct Artboard {
 
 impl Artboard {
     pub fn new(name: impl Into<String>, width: f32, height: f32) -> Self {
-        Self { name: name.into(), width, height, background: Rgba8::WHITE, offset_x: 0.0, offset_y: 0.0 }
+        Self {
+            name: name.into(),
+            width,
+            height,
+            background: Rgba8::WHITE,
+            offset_x: 0.0,
+            offset_y: 0.0,
+        }
     }
     pub fn rect(&self) -> Rect {
         Rect::new(self.offset_x, self.offset_y, self.width, self.height)
@@ -581,7 +681,9 @@ impl Document {
     }
 
     pub fn artboard(&self) -> &Artboard {
-        &self.artboards[self.active_artboard.min(self.artboards.len().saturating_sub(1))]
+        &self.artboards[self
+            .active_artboard
+            .min(self.artboards.len().saturating_sub(1))]
     }
 
     pub fn insert(&mut self, mut obj: VectorObject, on_top: bool) -> usize {
@@ -605,7 +707,9 @@ impl Document {
             }
             let idx = self.active_object.min(self.objects.len() - 1);
             self.objects.remove(idx);
-            self.active_object = idx.saturating_sub(1).min(self.objects.len().saturating_sub(1));
+            self.active_object = idx
+                .saturating_sub(1)
+                .min(self.objects.len().saturating_sub(1));
             return len - self.objects.len();
         }
         self.objects.retain(|o| !sel.contains(&o.id));
@@ -644,7 +748,11 @@ impl Document {
 
     /// Pure bounding box of all visible objects, ignoring the artboard.
     pub fn content_bounds(&self) -> Option<Rect> {
-        let mut it = self.objects.iter().filter(|o| o.visible).map(|o| o.bounds());
+        let mut it = self
+            .objects
+            .iter()
+            .filter(|o| o.visible)
+            .map(|o| o.bounds());
         let first = it.next()?;
         Some(it.fold(first, |a, b| a.union(b)))
     }
@@ -655,7 +763,10 @@ impl Document {
     }
 
     pub fn selection_objects(&self) -> Vec<&VectorObject> {
-        self.objects.iter().filter(|o| self.is_selected(o.id)).collect()
+        self.objects
+            .iter()
+            .filter(|o| self.is_selected(o.id))
+            .collect()
     }
 
     /// Return the selection as object ids, falling back to the active object.
@@ -668,7 +779,8 @@ impl Document {
     }
 
     pub fn is_selected(&self, id: u64) -> bool {
-        self.selection.contains(&id) || (self.selection.is_empty() && self.active().map(|o| o.id) == Some(id))
+        self.selection.contains(&id)
+            || (self.selection.is_empty() && self.active().map(|o| o.id) == Some(id))
     }
 
     pub fn select_only(&mut self, id: u64) {
@@ -679,7 +791,12 @@ impl Document {
     }
 
     pub fn select_all(&mut self) {
-        self.selection = self.objects.iter().filter(|o| !o.locked && o.visible).map(|o| o.id).collect();
+        self.selection = self
+            .objects
+            .iter()
+            .filter(|o| !o.locked && o.visible)
+            .map(|o| o.id)
+            .collect();
     }
 
     pub fn clear_selection(&mut self) {
@@ -705,13 +822,29 @@ pub fn rounded_rect(x: f32, y: f32, w: f32, h: f32, corner: f32) -> Path {
     let mut sp = solis_geom::SubPath::start(Point::new(x + r, y));
     // top edge, clockwise
     sp.line_to(Point::new(x1 - r, y));
-    sp.cubic_to(Point::new(x1 - r + k, y), Point::new(x1, y + r - k), Point::new(x1, y + r));
+    sp.cubic_to(
+        Point::new(x1 - r + k, y),
+        Point::new(x1, y + r - k),
+        Point::new(x1, y + r),
+    );
     sp.line_to(Point::new(x1, y1 - r));
-    sp.cubic_to(Point::new(x1, y1 - r + k), Point::new(x1 - r + k, y1), Point::new(x1 - r, y1));
+    sp.cubic_to(
+        Point::new(x1, y1 - r + k),
+        Point::new(x1 - r + k, y1),
+        Point::new(x1 - r, y1),
+    );
     sp.line_to(Point::new(x + r, y1));
-    sp.cubic_to(Point::new(x + r - k, y1), Point::new(x, y1 - r + k), Point::new(x, y1 - r));
+    sp.cubic_to(
+        Point::new(x + r - k, y1),
+        Point::new(x, y1 - r + k),
+        Point::new(x, y1 - r),
+    );
     sp.line_to(Point::new(x, y + r));
-    sp.cubic_to(Point::new(x, y + r - k), Point::new(x + r - k, y), Point::new(x + r, y));
+    sp.cubic_to(
+        Point::new(x, y + r - k),
+        Point::new(x + r - k, y),
+        Point::new(x + r, y),
+    );
     sp.close();
     let mut p = Path::new();
     p.subpaths.push(sp);
@@ -732,7 +865,8 @@ pub fn polygon(center: Point, radius: f32, sides: u32, rotation_deg: f32) -> Pat
 }
 
 fn poly_vertex(center: Point, r: f32, i: u32, n: u32, rot_deg: f32) -> Point {
-    let a = rot_deg.to_radians() - std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / n as f32;
+    let a = rot_deg.to_radians() - std::f32::consts::FRAC_PI_2
+        + i as f32 * std::f32::consts::TAU / n as f32;
     Point::new(center.x + r * a.cos(), center.y + r * a.sin())
 }
 
@@ -760,7 +894,10 @@ pub fn spiral(center: Point, radius: f32, turns: f32) -> Path {
         let t = i as f32 / steps as f32;
         let angle = t * turns * std::f32::consts::TAU;
         let r = radius * t;
-        sp.line_to(Point::new(center.x + r * angle.cos(), center.y + r * angle.sin()));
+        sp.line_to(Point::new(
+            center.x + r * angle.cos(),
+            center.y + r * angle.sin(),
+        ));
     }
     p.subpaths.push(sp);
     p
@@ -827,7 +964,10 @@ mod tests {
         assert!((b.w - 100.0).abs() < 0.01, "w={}", b.w);
         assert!((b.h - 40.0).abs() < 0.01, "h={}", b.h);
         // The rounded corner must pull the outline inside the corner point.
-        assert!(!p.contains(Point::new(1.0, 1.0)), "corner should be rounded away");
+        assert!(
+            !p.contains(Point::new(1.0, 1.0)),
+            "corner should be rounded away"
+        );
         assert!(p.contains(Point::new(50.0, 20.0)));
     }
 
@@ -871,7 +1011,11 @@ mod tests {
         }
         if distinct.len() > 1 {
             let first = distinct[0];
-            if distinct.last().map(|l| l.dist(first) < 0.5).unwrap_or(false) {
+            if distinct
+                .last()
+                .map(|l| l.dist(first) < 0.5)
+                .unwrap_or(false)
+            {
                 distinct.pop();
             }
         }
@@ -895,7 +1039,11 @@ mod tests {
         let pts = &flat[0];
         assert!(pts[0].dist(c) < 0.5, "starts at centre");
         let last = pts.last().unwrap();
-        assert!((last.dist(c) - 25.0).abs() < 1.0, "ends on outer radius: {}", last.dist(c));
+        assert!(
+            (last.dist(c) - 25.0).abs() < 1.0,
+            "ends on outer radius: {}",
+            last.dist(c)
+        );
     }
 
     #[test]
@@ -909,7 +1057,13 @@ mod tests {
 
     #[test]
     fn live_shape_translate_moves_bounds() {
-        let mut l = LiveShape::Rect { x: 0.0, y: 0.0, w: 20.0, h: 10.0, corner: 0.0 };
+        let mut l = LiveShape::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 20.0,
+            h: 10.0,
+            corner: 0.0,
+        };
         let before = l.to_path().bounds();
         l.translate(30.0, 5.0);
         let after = l.to_path().bounds();
@@ -931,7 +1085,14 @@ mod tests {
     fn remove_selected_handles_selection_and_empty() {
         let mut d = Document::new(100.0, 100.0);
         for i in 0..3 {
-            d.insert(VectorObject::new(0, format!("o{i}"), Path::rect(Rect::new(i as f32, 0.0, 4.0, 4.0))), true);
+            d.insert(
+                VectorObject::new(
+                    0,
+                    format!("o{i}"),
+                    Path::rect(Rect::new(i as f32, 0.0, 4.0, 4.0)),
+                ),
+                true,
+            );
         }
         let ids: Vec<u64> = d.objects.iter().map(|o| o.id).collect();
         d.selection = vec![ids[0], ids[2]];
@@ -946,7 +1107,10 @@ mod tests {
     #[test]
     fn duplicate_offsets_and_renames() {
         let mut d = Document::new(100.0, 100.0);
-        d.insert(VectorObject::new(0, "Shape", Path::rect(Rect::new(0.0, 0.0, 10.0, 10.0))), true);
+        d.insert(
+            VectorObject::new(0, "Shape", Path::rect(Rect::new(0.0, 0.0, 10.0, 10.0))),
+            true,
+        );
         let n = d.duplicate_selected();
         assert_eq!(n, 1);
         assert_eq!(d.objects.len(), 2);
@@ -971,7 +1135,10 @@ mod tests {
         let mut o = VectorObject::new(1, "Line", p);
         o.style = FillStroke::stroked(Rgba8::BLACK, 4.0);
         assert!(o.hit_test(Point::new(50.0, 1.0), 1.0), "near the line");
-        assert!(!o.hit_test(Point::new(50.0, 20.0), 1.0), "far from the line");
+        assert!(
+            !o.hit_test(Point::new(50.0, 20.0), 1.0),
+            "far from the line"
+        );
         // Even far away, an unfilled interior is not "inside".
         assert!(!o.hit_test(Point::new(50.0, 0.0).add(Point::new(0.0, 30.0)), 0.5));
     }

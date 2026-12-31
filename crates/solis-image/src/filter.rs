@@ -85,7 +85,7 @@ pub fn unsharp_mask(s: &mut Surface, amount: f32, radius: f32) {
     }
     let mut blurred = s.clone();
     gaussian_blur(&mut blurred, radius);
-    for (i, px) in s.data.chunks_exact_mut(4).enumerate() {
+    for (i, px) in s.data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let base = i * 4;
         for c in 0..3 {
             let orig = px[c] as f32;
@@ -133,7 +133,12 @@ pub fn sharpen(s: &mut Surface, amount: f32) {
 }
 
 pub fn emboss(s: &mut Surface) {
-    convolve3(s, [-2.0, -1.0, 0.0, -1.0, 1.0, 1.0, 0.0, 1.0, 2.0], 1.0, 128.0);
+    convolve3(
+        s,
+        [-2.0, -1.0, 0.0, -1.0, 1.0, 1.0, 0.0, 1.0, 2.0],
+        1.0,
+        128.0,
+    );
 }
 
 /// Edge detection (Sobel magnitude, grayscale output).
@@ -152,7 +157,9 @@ pub fn sobel_edges(s: &mut Surface) {
                     let sx = (x + dx).clamp(0, w - 1) as usize;
                     let sy = (y + dy).clamp(0, h - 1) as usize;
                     let i = (sy * w as usize + sx) * 4;
-                    let lum = 0.299 * src[i] as f32 + 0.587 * src[i + 1] as f32 + 0.114 * src[i + 2] as f32;
+                    let lum = 0.299 * src[i] as f32
+                        + 0.587 * src[i + 1] as f32
+                        + 0.114 * src[i + 2] as f32;
                     gx += lum * kx[k];
                     gy += lum * ky[k];
                     k += 1;
@@ -176,7 +183,7 @@ pub fn add_noise(s: &mut Surface, amount: f32, monochrome: bool, seed: u32) {
         state ^= state << 5;
         (state as f32 / u32::MAX as f32) * 2.0 - 1.0
     };
-    for px in s.data.chunks_exact_mut(4) {
+    for px in s.data.as_chunks_mut::<4>().0 {
         let shared = next();
         for c in 0..3 {
             let n = if monochrome { shared } else { next() };
@@ -232,7 +239,7 @@ pub fn pixelate(s: &mut Surface, block: u32) {
 pub fn posterize(s: &mut Surface, levels: u32) {
     let levels = levels.clamp(2, 256);
     let step = 255.0 / (levels - 1) as f32;
-    for px in s.data.chunks_exact_mut(4) {
+    for px in s.data.as_chunks_mut::<4>().0 {
         for c in 0..3 {
             let v = (px[c] as f32 / step).round() * step;
             px[c] = v.clamp(0.0, 255.0) as u8;
@@ -242,7 +249,7 @@ pub fn posterize(s: &mut Surface, levels: u32) {
 
 /// Threshold to black/white at the given luminance.
 pub fn threshold(s: &mut Surface, cutoff: u8) {
-    for px in s.data.chunks_exact_mut(4) {
+    for px in s.data.as_chunks_mut::<4>().0 {
         let lum = (0.299 * px[0] as f32 + 0.587 * px[1] as f32 + 0.114 * px[2] as f32) as u8;
         let v = if lum >= cutoff { 255 } else { 0 };
         px[0] = v;

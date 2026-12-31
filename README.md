@@ -78,14 +78,14 @@ on anything here — we would rather tell you exactly what works than pretend.
 | **`solis-color`** | sRGB transfer functions, CIE XYZ/Lab, CMYK separation, 19 blend modes, 3D LUT interpolation. Dependency-free. | 748 | 12 ✅ |
 | **`solis-geom`** | Affine transforms, Bézier math, path model, flattening, strokes with joins/caps/dashing, boolean operations, polygon winding. | 911 | 13 ✅ |
 | **`solis-image`** | The raster kernel: surfaces, tiling, selections, brushes, 15 filters, 17-field adjustments, paint/gradient rasterizer, RAW development, EXR/HDR, EXIF, **PSD import/export**. | 3,259 | 42 ✅ |
-| **`solis-text`** | System font discovery (`fontdb`), OpenType shaping (`rustybuzz`), line breaking, alignment, glyph rasterization (`ab_glyph`), text-to-path. | 758 | 7 ✅ |
-| **`solis-ui`** | Shared shell: menus, status bar, shortcuts, offline help, theme switching, zoomable canvas with overlays, histogram, curve editor, color picker, timeline strip, project host. | 1,921 | 17 ✅ |
+| **`solis-text`** | System font discovery (`fontdb`), OpenType shaping (`rustybuzz`), line breaking, alignment, glyph rasterization (`ab_glyph`), text-to-path. | 772 | 7 ✅ |
+| **`solis-ui`** | Shared shell: menus, status bar, shortcuts, offline help, theme switching, zoomable canvas with overlays, histogram, curve editor, color picker, timeline strip, project host, embedded brand marks. | 2,212 | 24 ✅ |
 | **`solis-media`** | Non-destructive timeline (tracks, clips, transitions, keyframes, markers), compositor, PNG-sequence render, optional FFmpeg bridge, proxies, SRT subtitles. | 1,571 | 22 ✅ |
 | **`solis-audio`** | f32 de-interleaved buffers, Symphonia decode, WAV encode, effects, multitrack mixer, resampling/pitch/time-stretch, spectrum analysis, playback. | 1,398 | 16 ✅ |
-| **`solis-pdf`** | PDF reading/editing via `lopdf` (merge, extract, rotate, delete, optimize, metadata), rasterization via `hayro`, text extraction/search, content builder. | 744 | 6 ✅ |
+| **`solis-pdf`** | PDF reading/editing via `lopdf` (merge, extract, rotate, delete, optimize, metadata), rasterization via `hayro`, text extraction/search, content builder, vector path output. | 817 | 6 ✅ |
 | **`solis-plugin`** | Sandboxed WebAssembly plugins: manifest + capabilities, `wasmi` host, fuel budget, memory cap, filter/automation ABI v1, install registry. | 650 | 6 ✅ |
 
-**Total library code: ~12,700 lines · 152 unit tests passing, 0 failing.**
+**Total library code: ~13,100 lines · 159 unit tests passing, 0 failing.**
 
 ---
 
@@ -99,7 +99,7 @@ program with its own document model, undo/redo, autosave and offline user guide.
 | **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **28 tests passing**; release binary builds. |
 | **Solis Darkroom** | RAW photo development (Lightroom-class) | ✅ **Working** — persistent catalog, non-destructive develop stack (basic/curve/split-tone/HSL/detail/crop), presets, batch export, bounded proof cache, before/after view. **105 tests passing**. |
 | **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **76 tests passing**; release binary builds. |
-| **Solis Motion** | Non-linear video editor (Premiere-class) | 🚧 In progress in a parallel workstream; not yet committed to this repo. |
+| **Solis Motion** | Non-linear video editor (Premiere-class) | ⏳ **Not started** — the `solis-media` timeline, compositor and FFmpeg bridge exist as tested library code, but no Motion application exists yet. |
 | **Solis Press** | Page layout (InDesign-class) | ⏳ Planned |
 | **Solis Bridge** | Asset browser (Bridge-class) | ⏳ Planned |
 | **Solis Wave** | Audio workstation (Audition-class) | ⏳ Planned |
@@ -215,12 +215,14 @@ usual X11/Wayland + OpenGL development packages for `eframe`.
 git clone https://github.com/axnast/solis.git
 cd solis
 
-# Everything: engines, apps and their tests.
-cargo test --workspace --exclude solis-motion
+# Everything that exists: engines, the three apps, and their tests.
+cargo test --workspace
 
 # Release binaries for every shipped app.
 cargo build --release -p solis-canvas -p solis-darkroom -p solis-vector
 ```
+
+`cargo test --workspace` currently reports **369 tests passing, 0 failing** across 23 test binaries.
 
 Binaries land in `target/release/`:
 
@@ -229,9 +231,6 @@ Binaries land in `target/release/`:
 | `solis-canvas.exe` | 12.81 MB |
 | `solis-vector.exe` | 10.83 MB |
 | `solis-darkroom.exe` | 10.64 MB |
-
-> ⚠️ `cargo build --workspace` includes `apps/solis-motion`, which is still being written in a
-> parallel workstream and is not committed here. Build the shipped apps individually, as above.
 
 ### Optional: video encoding
 
@@ -287,17 +286,16 @@ We publish what is real and label what is not. As of this commit:
 
 | Area | State |
 |---|---|
-| 10 engine crates | ✅ Implemented, **152 unit tests passing**, 0 failing |
+| 10 engine crates | ✅ Implemented, **159 unit tests passing**, 0 failing |
 | `apps/solis-canvas` | ✅ Working: full egui editor. **28 tests passing**; release binary 12.81 MB. |
 | `apps/solis-darkroom` | ✅ Working: catalog + RAW developer. **106 tests passing**; release binary 10.64 MB. |
 | `apps/solis-vector` | ✅ Working: full vector editor. **76 tests passing**; release binary 10.83 MB. |
 | **Whole workspace** | ✅ **369 tests passing, 0 failing** across 23 test binaries |
-| `apps/solis-motion` | 🚧 In progress on a parallel branch of work; not in this repository yet. |
-| Other 11 applications | ⏳ Not started. |
+| Other 12 applications | ⏳ Not started. No `apps/` directory exists for them yet. |
 | Adobe parity claims | ❌ **None are made.** No benchmark or feature-parity percentage is asserted. |
 | Benchmarks | ⏳ Not yet published (raw measurements below). |
 | CI / release workflows | ⏳ Not yet added. |
-| License file | ⏳ To be added (workspace declares MIT). |
+| License | ✅ MIT, `LICENSE` at the repo root. |
 
 ### Measured numbers
 
@@ -402,8 +400,7 @@ back. The plugin never touches the filesystem, the network, or host memory.
 
 ## ✦ License
 
-Solis is released under the **MIT License**. See `LICENSE` (to be added) and the license headers in
-each crate.
+Solis is released under the **MIT License**. See [`LICENSE`](LICENSE).
 
 ---
 

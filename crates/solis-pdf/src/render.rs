@@ -15,7 +15,8 @@ pub fn render_page(path: &Path, page_index: usize, scale: f32) -> Result<solis_i
 }
 
 pub fn render_bytes(bytes: &[u8], page_index: usize, scale: f32) -> Result<solis_image::Surface> {
-    let pdf = Pdf::new(bytes.to_vec()).map_err(|e| SolisError::invalid(format!("pdf load: {e:?}")))?;
+    let pdf =
+        Pdf::new(bytes.to_vec()).map_err(|e| SolisError::invalid(format!("pdf load: {e:?}")))?;
     let pages = pdf.pages();
     let page = pages
         .get(page_index)
@@ -37,9 +38,14 @@ pub fn render_bytes(bytes: &[u8], page_index: usize, scale: f32) -> Result<solis
 }
 
 /// Render page `page_index` into a surface resized to `max_dim` on the long edge.
-pub fn render_page_to_surface(path: &Path, page_index: usize, max_dim: u32) -> Result<solis_image::Surface> {
+pub fn render_page_to_surface(
+    path: &Path,
+    page_index: usize,
+    max_dim: u32,
+) -> Result<solis_image::Surface> {
     let bytes = std::fs::read(path).map_err(|e| solis_core::error::io_err(path, e))?;
-    let pdf = Pdf::new(bytes.clone()).map_err(|e| SolisError::invalid(format!("pdf load: {e:?}")))?;
+    let pdf =
+        Pdf::new(bytes.clone()).map_err(|e| SolisError::invalid(format!("pdf load: {e:?}")))?;
     let pages = pdf.pages();
     let page = pages
         .get(page_index)
@@ -70,12 +76,24 @@ mod tests {
     #[test]
     fn render_generated_pdf() {
         let mut b = crate::build::PdfBuilder::new(200.0, 100.0);
-        b.text(20.0, 50.0, 24.0, crate::build::PdfFont::Helvetica, "Solis PDF");
+        b.text(
+            20.0,
+            50.0,
+            24.0,
+            crate::build::PdfFont::Helvetica,
+            "Solis PDF",
+        );
         let bytes = b.finish();
         let s = render_bytes(&bytes, 0, 1.0).unwrap();
         assert_eq!(s.width, 200);
         assert_eq!(s.height, 100);
-        let dark = s.data.chunks_exact(4).filter(|p| p[0] < 128).count();
+        let dark = s
+            .data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[0] < 128)
+            .count();
         assert!(dark > 20, "expected rendered text pixels, got {dark}");
     }
 

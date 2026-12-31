@@ -5,8 +5,8 @@
 //! are unit-testable without an egui context.
 
 use crate::doc::{
-    dist_to_segment, BrushKind, BrushStyle, Document, FillStroke, LiveShape, PaintStyle, StrokePaint,
-    VectorObject,
+    dist_to_segment, BrushKind, BrushStyle, Document, FillStroke, LiveShape, PaintStyle,
+    StrokePaint, VectorObject,
 };
 use solis_color::Rgba8;
 use solis_geom::boolean::{boolean_op, BoolOp};
@@ -103,7 +103,11 @@ pub fn pathfinder(doc: &mut Document, op: Pathfinder) -> CombineResult {
                 if !rest.subpaths.is_empty() {
                     pieces.push(rest);
                 }
-                acc = if acc.subpaths.is_empty() { p.clone() } else { boolean_op(&acc, p, BoolOp::Union) };
+                acc = if acc.subpaths.is_empty() {
+                    p.clone()
+                } else {
+                    boolean_op(&acc, p, BoolOp::Union)
+                };
                 let _ = inter;
             }
             if pieces.len() <= 1 {
@@ -127,7 +131,11 @@ pub fn pathfinder(doc: &mut Document, op: Pathfinder) -> CombineResult {
     let drop: Vec<u64> = idxs[1..].iter().map(|i| doc.objects[*i].id).collect();
     doc.objects.retain(|o| !drop.contains(&o.id));
     doc.selection = vec![keep_id];
-    doc.active_object = doc.objects.iter().position(|o| o.id == keep_id).unwrap_or(0);
+    doc.active_object = doc
+        .objects
+        .iter()
+        .position(|o| o.id == keep_id)
+        .unwrap_or(0);
     CombineResult::Ok
 }
 
@@ -163,7 +171,11 @@ pub fn align(doc: &mut Document, align: Align) -> usize {
     }
     let frame = selection_bounds(doc).unwrap_or_else(|| doc.artboard().rect());
     let mut moved = 0;
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         let b = o.bounds();
         let (dx, dy) = match align {
             Align::Left => (frame.x - b.x, 0.0),
@@ -208,7 +220,10 @@ pub fn distribute(doc: &mut Document, horizontal: bool) -> usize {
     } else {
         last.max_y() - first.y
     };
-    let total: f32 = items.iter().map(|(_, b)| if horizontal { b.w } else { b.h }).sum();
+    let total: f32 = items
+        .iter()
+        .map(|(_, b)| if horizontal { b.w } else { b.h })
+        .sum();
     let gap = (span - total) / (items.len() as f32 - 1.0);
     let mut cursor = if horizontal { first.x } else { first.y };
     let mut moved = 0;
@@ -217,7 +232,11 @@ pub fn distribute(doc: &mut Document, horizontal: bool) -> usize {
         let cur = if horizontal { b.x } else { b.y };
         let delta = cursor - cur;
         if delta.abs() > 1e-4 {
-            let (dx, dy) = if horizontal { (delta, 0.0) } else { (0.0, delta) };
+            let (dx, dy) = if horizontal {
+                (delta, 0.0)
+            } else {
+                (0.0, delta)
+            };
             doc.objects[*i].translate(dx, dy);
             moved += 1;
         }
@@ -244,7 +263,11 @@ pub fn scale_selection(doc: &mut Document, pivot: Point, sx: f32, sy: f32) {
     let m = Affine::translate(-pivot.x, -pivot.y)
         .then(Affine::scale(sx, sy))
         .then(Affine::translate(pivot.x, pivot.y));
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         o.transform = o.transform.then(m);
         o.live = None;
     }
@@ -254,7 +277,11 @@ pub fn scale_selection(doc: &mut Document, pivot: Point, sx: f32, sy: f32) {
 pub fn rotate_selection(doc: &mut Document, pivot: Point, radians: f32) {
     let ids = doc.selected_ids();
     let m = Affine::rotate_about(radians, pivot);
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         o.transform = o.transform.then(m);
         o.live = None;
     }
@@ -262,15 +289,25 @@ pub fn rotate_selection(doc: &mut Document, pivot: Point, radians: f32) {
 
 /// Flip the selection inside its own bounding box.
 pub fn flip_selection(doc: &mut Document, horizontal: bool) {
-    let Some(b) = selection_bounds(doc) else { return };
+    let Some(b) = selection_bounds(doc) else {
+        return;
+    };
     let c = b.center();
     let m = if horizontal {
-        Affine::translate(-c.x, 0.0).then(Affine::scale(-1.0, 1.0)).then(Affine::translate(c.x, 0.0))
+        Affine::translate(-c.x, 0.0)
+            .then(Affine::scale(-1.0, 1.0))
+            .then(Affine::translate(c.x, 0.0))
     } else {
-        Affine::translate(0.0, -c.y).then(Affine::scale(1.0, -1.0)).then(Affine::translate(0.0, c.y))
+        Affine::translate(0.0, -c.y)
+            .then(Affine::scale(1.0, -1.0))
+            .then(Affine::translate(0.0, c.y))
     };
     let ids = doc.selected_ids();
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         o.transform = o.transform.then(m);
         o.live = None;
     }
@@ -280,7 +317,11 @@ pub fn flip_selection(doc: &mut Document, horizontal: bool) {
 pub fn nudge(doc: &mut Document, dx: f32, dy: f32) -> usize {
     let ids = doc.selected_ids();
     let mut n = 0;
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         o.translate(dx, dy);
         n += 1;
     }
@@ -294,7 +335,12 @@ pub fn group_selection(doc: &mut Document, name: &str) -> Option<u64> {
         return None;
     }
     let gid = doc.alloc_id();
-    doc.groups.push(crate::doc::GroupInfo { id: gid, name: name.to_string(), visible: true, opacity: 1.0 });
+    doc.groups.push(crate::doc::GroupInfo {
+        id: gid,
+        name: name.to_string(),
+        visible: true,
+        opacity: 1.0,
+    });
     for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
         o.group = Some(gid);
     }
@@ -325,7 +371,12 @@ pub fn ungroup_selection(doc: &mut Document) -> usize {
 /// Arrange the selected objects above/below each other.
 pub fn arrange(doc: &mut Document, to_front: bool) -> usize {
     let ids = doc.selected_ids();
-    let picked: Vec<VectorObject> = doc.objects.iter().filter(|o| ids.contains(&o.id)).cloned().collect();
+    let picked: Vec<VectorObject> = doc
+        .objects
+        .iter()
+        .filter(|o| ids.contains(&o.id))
+        .cloned()
+        .collect();
     if picked.is_empty() {
         return 0;
     }
@@ -357,7 +408,11 @@ pub fn outline_stroke(obj: &mut VectorObject) -> bool {
     };
     let mut out = Path::new();
     for poly in obj.world_path().flatten(0.2) {
-        let closed = poly.len() > 2 && poly.first().map(|p| p.dist(*poly.last().unwrap()) < 1e-3).unwrap_or(false);
+        let closed = poly.len() > 2
+            && poly
+                .first()
+                .map(|p| p.dist(*poly.last().unwrap()) < 1e-3)
+                .unwrap_or(false);
         let piece = stroke_polyline(&poly, style, closed);
         out.subpaths.extend(piece.subpaths);
     }
@@ -567,7 +622,11 @@ fn point_along(poly: &[Point], d: f32) -> Option<(Point, f32)> {
     }
     poly.last().map(|p| {
         let n = poly.len();
-        let dir = if n >= 2 { poly[n - 1].sub(poly[n - 2]).normalized() } else { Point::new(1.0, 0.0) };
+        let dir = if n >= 2 {
+            poly[n - 1].sub(poly[n - 2]).normalized()
+        } else {
+            Point::new(1.0, 0.0)
+        };
         (*p, dir.y.atan2(dir.x))
     })
 }
@@ -606,7 +665,11 @@ pub fn snap(value: f32, targets: &[f32], tol: f32) -> f32 {
 pub fn set_fill(doc: &mut Document, paint: PaintStyle) -> usize {
     let ids = doc.selected_ids();
     let mut n = 0;
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         o.style.fill = paint.clone();
         o.style.fill_disabled = false;
         n += 1;
@@ -618,7 +681,11 @@ pub fn set_fill(doc: &mut Document, paint: PaintStyle) -> usize {
 pub fn set_stroke(doc: &mut Document, paint: PaintStyle, width: f32) -> usize {
     let ids = doc.selected_ids();
     let mut n = 0;
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         o.style.stroke.paint = paint.clone();
         if width > 0.0 {
             o.style.stroke.width = width;
@@ -632,7 +699,11 @@ pub fn set_stroke(doc: &mut Document, paint: PaintStyle, width: f32) -> usize {
 pub fn set_brush(doc: &mut Document, brush: Option<BrushStyle>) -> usize {
     let ids = doc.selected_ids();
     let mut n = 0;
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         o.style.stroke.brush = brush.clone();
         if brush.is_some() && !o.style.stroke.is_visible() {
             o.style.stroke.paint = PaintStyle::Solid(Rgba8::BLACK);
@@ -652,7 +723,11 @@ pub fn make_stroke(color: Rgba8, width: f32) -> StrokePaint {
 pub fn paste_style(doc: &mut Document, template: &FillStroke) -> usize {
     let ids = doc.selected_ids();
     let mut n = 0;
-    for o in doc.objects.iter_mut().filter(|o| ids.contains(&o.id) && !o.locked) {
+    for o in doc
+        .objects
+        .iter_mut()
+        .filter(|o| ids.contains(&o.id) && !o.locked)
+    {
         o.style = template.clone();
         n += 1;
     }
@@ -714,7 +789,11 @@ pub fn cut_at(obj: &mut VectorObject, p: Point, tolerance: f32) -> bool {
             let d = dist_to_segment(p, a, b);
             if d <= tolerance * tolerance {
                 let len2 = b.sub(a).dot(b.sub(a));
-                let t = if len2 > 1e-9 { p.sub(a).dot(b.sub(a)) / len2 } else { 0.0 };
+                let t = if len2 > 1e-9 {
+                    p.sub(a).dot(b.sub(a)) / len2
+                } else {
+                    0.0
+                };
                 if best.map(|(_, _, bt)| t < bt).unwrap_or(true) {
                     best = Some((si, vi, t.clamp(0.0, 1.0)));
                 }
@@ -722,7 +801,9 @@ pub fn cut_at(obj: &mut VectorObject, p: Point, tolerance: f32) -> bool {
             prev = b;
         }
     }
-    let Some((si, vi, _t)) = best else { return false };
+    let Some((si, vi, _t)) = best else {
+        return false;
+    };
     // Convert a closed subpath into an open one starting at the cut segment.
     let sp = &mut obj.path.subpaths[si];
     if !sp.closed {
@@ -780,7 +861,10 @@ mod tests {
         let a = square(&mut d, 0.0, 0.0, 50.0);
         let b = square(&mut d, 25.0, 0.0, 50.0);
         d.selection = vec![a, b];
-        assert_eq!(pathfinder(&mut d, Pathfinder::SubtractFront), CombineResult::Ok);
+        assert_eq!(
+            pathfinder(&mut d, Pathfinder::SubtractFront),
+            CombineResult::Ok
+        );
         let area = d.objects[0].path.area();
         assert!((area - 25.0 * 50.0).abs() < 2.0, "area={area}");
     }
@@ -790,7 +874,10 @@ mod tests {
         let mut d = Document::new(100.0, 100.0);
         let a = square(&mut d, 0.0, 0.0, 10.0);
         d.selection = vec![a];
-        assert_eq!(pathfinder(&mut d, Pathfinder::Unite), CombineResult::NotEnoughObjects);
+        assert_eq!(
+            pathfinder(&mut d, Pathfinder::Unite),
+            CombineResult::NotEnoughObjects
+        );
     }
 
     #[test]
@@ -843,7 +930,12 @@ mod tests {
         let before = d.objects[0].bounds();
         rotate_selection(&mut d, before.center(), std::f32::consts::FRAC_PI_2);
         let after = d.objects[0].bounds();
-        assert!((after.w - before.h).abs() < 0.5, "w {} vs {}", after.w, before.h);
+        assert!(
+            (after.w - before.h).abs() < 0.5,
+            "w {} vs {}",
+            after.w,
+            before.h
+        );
     }
 
     #[test]
@@ -865,7 +957,11 @@ mod tests {
 
     #[test]
     fn sub_polyline_extracts_middle_part() {
-        let poly = vec![Point::new(0.0, 0.0), Point::new(10.0, 0.0), Point::new(20.0, 0.0)];
+        let poly = vec![
+            Point::new(0.0, 0.0),
+            Point::new(10.0, 0.0),
+            Point::new(20.0, 0.0),
+        ];
         let seg = sub_polyline(&poly, 5.0, 15.0).unwrap();
         assert!((seg[0].x - 5.0).abs() < 0.01, "{seg:?}");
         let last = seg.last().unwrap();
@@ -880,7 +976,11 @@ mod tests {
         o.style.stroke.dash = vec![5.0, 5.0];
         d.insert(o, true);
         assert!(apply_dashes(&mut d.objects[0]));
-        assert!(d.objects[0].path.subpaths.len() > 4, "subpaths {}", d.objects[0].path.subpaths.len());
+        assert!(
+            d.objects[0].path.subpaths.len() > 4,
+            "subpaths {}",
+            d.objects[0].path.subpaths.len()
+        );
     }
 
     #[test]
@@ -896,7 +996,10 @@ mod tests {
         d.insert(o, true);
         let before = d.objects[0].path.subpaths.len();
         assert!(expand_brush(&mut d.objects[0]));
-        assert!(d.objects[0].path.subpaths.len() > before, "stamps were baked");
+        assert!(
+            d.objects[0].path.subpaths.len() > before,
+            "stamps were baked"
+        );
         assert!(d.objects[0].path.area() > 0.0);
     }
 
@@ -914,7 +1017,10 @@ mod tests {
         assert!(expand_brush(&mut d.objects[0]));
         assert_eq!(d.objects[0].path.subpaths.len(), 1);
         let b = d.objects[0].path.bounds();
-        assert!(b.y < 50.0 && b.max_y() > 50.0, "ribbon straddles the line: {b:?}");
+        assert!(
+            b.y < 50.0 && b.max_y() > 50.0,
+            "ribbon straddles the line: {b:?}"
+        );
     }
 
     #[test]
@@ -940,7 +1046,8 @@ mod tests {
     #[test]
     fn object_at_picks_topmost() {
         let mut d = Document::new(100.0, 100.0);
-        let mut bottom = VectorObject::new(0, "bottom", Path::rect(Rect::new(0.0, 0.0, 50.0, 50.0)));
+        let mut bottom =
+            VectorObject::new(0, "bottom", Path::rect(Rect::new(0.0, 0.0, 50.0, 50.0)));
         bottom.style = FillStroke::filled(Rgba8::BLACK);
         d.insert(bottom, true);
         let mut top = VectorObject::new(0, "top", Path::rect(Rect::new(10.0, 10.0, 20.0, 20.0)));
@@ -964,10 +1071,14 @@ mod tests {
         let mut d = Document::new(100.0, 100.0);
         let a = square(&mut d, 0.0, 0.0, 10.0);
         let b = square(&mut d, 20.0, 0.0, 10.0);
-        let template = FillStroke::filled_and_stroked(Rgba8::new(1, 2, 3, 255), Rgba8::new(4, 5, 6, 255), 3.0);
+        let template =
+            FillStroke::filled_and_stroked(Rgba8::new(1, 2, 3, 255), Rgba8::new(4, 5, 6, 255), 3.0);
         d.selection = vec![a, b];
         assert_eq!(paste_style(&mut d, &template), 2);
-        assert_eq!(d.objects[0].style.fill, PaintStyle::Solid(Rgba8::new(1, 2, 3, 255)));
+        assert_eq!(
+            d.objects[0].style.fill,
+            PaintStyle::Solid(Rgba8::new(1, 2, 3, 255))
+        );
         assert!((d.objects[1].style.stroke.width - 3.0).abs() < 1e-6);
     }
 }

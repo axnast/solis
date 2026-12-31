@@ -9,8 +9,8 @@ use crate::canvas_view::CanvasState;
 use crate::catalog::Catalog;
 use crate::export::{collect_items, ExportSettings, ExportWorker};
 use crate::library::{expand_paths, format_bytes, ImportWorker};
-use crate::preview::{PreviewWorker, ProofKey, ProofKind};
 use crate::presets::PresetStore;
+use crate::preview::{PreviewWorker, ProofKey, ProofKind};
 use crate::textures::TextureBank;
 use solis_core::settings::{config_dir, load_settings, save_settings};
 use solis_ui::shell::{AppShell, MenuItem, MenuSpec, ShellAction};
@@ -22,7 +22,10 @@ pub const APP_NAME: &str = "Darkroom";
 pub const APP_VERSION: &str = "0.1.0";
 
 fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 pub struct DarkroomApp {
@@ -61,7 +64,11 @@ impl DarkroomApp {
 
         let mut state = DarkroomState::new(prefs);
         // Restore the last catalog, or an empty one.
-        let path = state.prefs.last_catalog.clone().unwrap_or_else(|| catalog_path.clone());
+        let path = state
+            .prefs
+            .last_catalog
+            .clone()
+            .unwrap_or_else(|| catalog_path.clone());
         match Catalog::load_from(&path) {
             Ok(c) => {
                 state.status = format!("Loaded catalog with {} photo(s)", c.len());
@@ -123,9 +130,13 @@ impl DarkroomApp {
                 );
                 if summary.failed > 0 {
                     let first = summary.errors.first().cloned().unwrap_or_default();
-                    self.state.notice = Some((format!("{} export(s) failed — {first}", summary.failed), false));
+                    self.state.notice = Some((
+                        format!("{} export(s) failed — {first}", summary.failed),
+                        false,
+                    ));
                 } else {
-                    self.state.notice = Some((format!("Exported {} file(s)", summary.succeeded), true));
+                    self.state.notice =
+                        Some((format!("Exported {} file(s)", summary.succeeded), true));
                 }
                 self.state.export_worker = None;
             }
@@ -141,7 +152,8 @@ impl DarkroomApp {
                 use std::collections::HashMap;
 
                 let scan_errors = iw.scan_errors.clone();
-                let mut metas: HashMap<String, (crate::catalog::CaptureMeta, bool)> = HashMap::new();
+                let mut metas: HashMap<String, (crate::catalog::CaptureMeta, bool)> =
+                    HashMap::new();
                 let mut paths = Vec::with_capacity(files.len());
                 let mut unreadable = 0usize;
                 let mut scanned_bytes = 0u64;
@@ -156,7 +168,10 @@ impl DarkroomApp {
                     paths.push(f.path);
                 }
                 let report = self.state.catalog.import_paths(paths, |p| {
-                    Ok(metas.get(&path_key(p)).map(|(m, _)| m.clone()).unwrap_or_default())
+                    Ok(metas
+                        .get(&path_key(p))
+                        .map(|(m, _)| m.clone())
+                        .unwrap_or_default())
                 });
                 // Only count unreadable files that actually made it into the catalog.
                 let unreadable = report
@@ -166,7 +181,12 @@ impl DarkroomApp {
                         self.state
                             .catalog
                             .get(**id)
-                            .map(|p| !metas.get(&path_key(&p.path)).map(|(_, r)| *r).unwrap_or(true))
+                            .map(|p| {
+                                !metas
+                                    .get(&path_key(&p.path))
+                                    .map(|(_, r)| *r)
+                                    .unwrap_or(true)
+                            })
                             .unwrap_or(false)
                     })
                     .count()
@@ -186,7 +206,10 @@ impl DarkroomApp {
                 if let Some(first) = scan_errors.first() {
                     self.state.notice = Some((format!("Import: {first}"), false));
                 } else {
-                    self.state.notice = Some((format!("Imported {} photo(s)", report.added), report.added > 0));
+                    self.state.notice = Some((
+                        format!("Imported {} photo(s)", report.added),
+                        report.added > 0,
+                    ));
                 }
                 self.save_catalog_quiet();
             }
@@ -202,7 +225,9 @@ impl DarkroomApp {
     }
 
     fn request_current_proof(&mut self) {
-        let Some(worker) = self.state.worker.as_ref() else { return };
+        let Some(worker) = self.state.worker.as_ref() else {
+            return;
+        };
         // Canvas proof (developed).
         if let Some((key, settings)) = self.state.canvas_request(ProofKind::Standard) {
             if !self.state.cache.contains(&key) {
@@ -294,13 +319,26 @@ impl DarkroomApp {
     }
 
     fn import_folder_dialog(&mut self) {
-        if let Some(dir) = rfd::FileDialog::new().set_title("Import folder").pick_folder() {
+        if let Some(dir) = rfd::FileDialog::new()
+            .set_title("Import folder")
+            .pick_folder()
+        {
             self.import_paths(vec![dir]);
         }
     }
 
     fn import_files_dialog(&mut self) {
-        if let Some(files) = rfd::FileDialog::new().set_title("Import photos").add_filter("Images", &["png", "jpg", "jpeg", "tif", "tiff", "dng", "cr2", "nef", "arw", "raf", "orf", "rw2"]).pick_files() {
+        if let Some(files) = rfd::FileDialog::new()
+            .set_title("Import photos")
+            .add_filter(
+                "Images",
+                &[
+                    "png", "jpg", "jpeg", "tif", "tiff", "dng", "cr2", "nef", "arw", "raf", "orf",
+                    "rw2",
+                ],
+            )
+            .pick_files()
+        {
             self.import_paths(files);
         }
     }
@@ -310,7 +348,11 @@ impl DarkroomApp {
         if self.canvas.cropping {
             self.canvas.request_fit();
         }
-        let mode = if self.canvas.cropping { "Crop mode on" } else { "Crop mode off" };
+        let mode = if self.canvas.cropping {
+            "Crop mode on"
+        } else {
+            "Crop mode off"
+        };
         self.state.status = mode.into();
     }
 
@@ -340,7 +382,8 @@ impl DarkroomApp {
                 self.save_prefs();
                 self.state.status = format!("Opened {} ({n} photo(s))", p.display());
                 if missing > 0 {
-                    self.state.notice = Some((format!("{missing} record(s) point at missing files"), false));
+                    self.state.notice =
+                        Some((format!("{missing} record(s) point at missing files"), false));
                 } else {
                     self.state.notice = Some((format!("Opened catalog with {n} photo(s)"), true));
                 }
@@ -380,7 +423,9 @@ impl DarkroomApp {
                 self.state.status = format!("New empty catalog → {}", p.display());
                 self.state.notice = Some(("New empty catalog".into(), true));
             }
-            Err(e) => self.state.notice = Some((format!("Could not write {}: {e}", p.display()), false)),
+            Err(e) => {
+                self.state.notice = Some((format!("Could not write {}: {e}", p.display()), false))
+            }
         }
     }
 
@@ -421,7 +466,12 @@ impl DarkroomApp {
             ShellAction::Open => self.open_catalog_dialog(),
             ShellAction::Save => self.save_catalog(),
             ShellAction::SaveAs => {
-                if let Some(p) = rfd::FileDialog::new().set_title("Save catalog as").add_filter("JSON", &["json"]).set_file_name("catalog.json").save_file() {
+                if let Some(p) = rfd::FileDialog::new()
+                    .set_title("Save catalog as")
+                    .add_filter("JSON", &["json"])
+                    .set_file_name("catalog.json")
+                    .save_file()
+                {
                     self.catalog_path = p;
                     self.save_catalog();
                 }
@@ -503,7 +553,9 @@ impl DarkroomApp {
             "view.crop" => self.toggle_crop_mode(),
             "view.histogram" => self.state.show_histogram = !self.state.show_histogram,
             "view.filmstrip" => self.state.prefs.show_filmstrip = !self.state.prefs.show_filmstrip,
-            "view.right_panel" => self.state.prefs.show_right_panel = !self.state.prefs.show_right_panel,
+            "view.right_panel" => {
+                self.state.prefs.show_right_panel = !self.state.prefs.show_right_panel
+            }
             "edit.keyword" => {
                 // Keywords are added from the metadata panel field; just point at it.
                 self.state.prefs.show_right_panel = true;
@@ -514,7 +566,8 @@ impl DarkroomApp {
             "import.files" => self.import_files_dialog(),
             "preset.save" => self.state.dialog = Dialog::SavePreset,
             other => {
-                self.shell.last_unavailable = Some(format!("Action '{other}' is not available in this build"));
+                self.shell.last_unavailable =
+                    Some(format!("Action '{other}' is not available in this build"));
             }
         }
     }
@@ -533,7 +586,13 @@ impl DarkroomApp {
         let mut crop = false;
         ctx.input(|i| {
             for ev in &i.events {
-                if let egui::Event::Key { key, pressed: true, modifiers, .. } = ev {
+                if let egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = ev
+                {
                     if modifiers.ctrl || modifiers.alt {
                         continue;
                     }
@@ -590,11 +649,18 @@ impl DarkroomApp {
     }
 
     fn handle_drop(&mut self, ctx: &egui::Context) {
-        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        let dropped: Vec<PathBuf> = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .collect()
+        });
         if !dropped.is_empty() {
             let (files, _errors) = expand_paths(&dropped);
             if files.is_empty() {
-                self.state.notice = Some(("Dropped items contain no supported photos".into(), false));
+                self.state.notice =
+                    Some(("Dropped items contain no supported photos".into(), false));
             } else {
                 self.import_paths(dropped);
             }
@@ -611,7 +677,8 @@ impl DarkroomApp {
 }
 
 fn install_menus(shell: &mut AppShell) {
-    let custom = |label: &'static str, key: &str| MenuItem::new(label, ShellAction::Custom(key.to_string()));
+    let custom =
+        |label: &'static str, key: &str| MenuItem::new(label, ShellAction::Custom(key.to_string()));
     shell.add_menu(MenuSpec {
         title: "Catalog",
         items: vec![
@@ -629,7 +696,9 @@ fn install_menus(shell: &mut AppShell) {
             custom("Sync settings to selection", "photo.sync_settings"),
             custom("Reset develop settings", "photo.reset").separator(),
             custom("Create virtual copy", "photo.virtual_copy"),
-            custom("Remove from catalog", "photo.remove").with_shortcut("Del").separator(),
+            custom("Remove from catalog", "photo.remove")
+                .with_shortcut("Del")
+                .separator(),
         ],
     });
     shell.add_menu(MenuSpec {
@@ -744,13 +813,21 @@ impl DarkroomApp {
             ui.label(&self.state.status);
             if let Some((msg, ok)) = &self.state.notice {
                 ui.separator();
-                ui.label(egui::RichText::new(msg).color(if *ok { Chrome::OK } else { Chrome::DANGER }).size(11.0));
+                ui.label(
+                    egui::RichText::new(msg)
+                        .color(if *ok { Chrome::OK } else { Chrome::DANGER })
+                        .size(11.0),
+                );
             }
             ui.separator();
             if let Some(p) = self.state.current_photo() {
                 ui.label(format!("{} · {}★", p.name, p.rating));
                 if p.missing {
-                    ui.label(egui::RichText::new("MISSING FILE").color(Chrome::DANGER).size(11.0));
+                    ui.label(
+                        egui::RichText::new("MISSING FILE")
+                            .color(Chrome::DANGER)
+                            .size(11.0),
+                    );
                 }
             } else {
                 ui.label("No photo selected");
@@ -790,16 +867,31 @@ impl DarkroomApp {
             }
             if self.state.importing {
                 ui.separator();
-                ui.label(format!("Importing {}/{}", self.state.import_done, self.state.import_total));
+                ui.label(format!(
+                    "Importing {}/{}",
+                    self.state.import_done, self.state.import_total
+                ));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let dirty = if self.state.catalog_dirty { " •" } else { "" };
-                ui.label(egui::RichText::new(format!("{}{dirty}", self.state.prefs.sort.name())).weak().size(11.0));
+                ui.label(
+                    egui::RichText::new(format!("{}{dirty}", self.state.prefs.sort.name()))
+                        .weak()
+                        .size(11.0),
+                );
                 ui.separator();
                 let zoom = self.canvas.zoom * 100.0;
-                ui.label(egui::RichText::new(format!("{zoom:.0}%")).monospace().size(11.0));
+                ui.label(
+                    egui::RichText::new(format!("{zoom:.0}%"))
+                        .monospace()
+                        .size(11.0),
+                );
                 ui.separator();
-                ui.label(egui::RichText::new(format!("Solis Darkroom v{APP_VERSION}")).weak().size(11.0));
+                ui.label(
+                    egui::RichText::new(format!("Solis Darkroom v{APP_VERSION}"))
+                        .weak()
+                        .size(11.0),
+                );
             });
         });
     }
@@ -854,7 +946,10 @@ mod tests {
         assert!(titles.contains(&"Photo"));
         assert!(titles.contains(&"Darkroom"));
         let total_items: usize = shell.menus.iter().map(|m| m.items.len()).sum();
-        assert!(total_items >= 15, "expected a real menu tree, got {total_items} items");
+        assert!(
+            total_items >= 15,
+            "expected a real menu tree, got {total_items} items"
+        );
     }
 
     #[test]
@@ -881,7 +976,10 @@ mod tests {
             "help.limitations",
             "export.start",
         ] {
-            assert!(keys.iter().any(|k| k == required), "menu tree is missing '{required}'");
+            assert!(
+                keys.iter().any(|k| k == required),
+                "menu tree is missing '{required}'"
+            );
         }
     }
 

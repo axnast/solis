@@ -1,6 +1,6 @@
 //! RGB / luminance histogram with levels controls.
 
-use egui::{Color32, Pos2, Rect, Sense, Ui};
+use egui::{Color32, Pos2, Sense, Ui};
 use solis_image::Surface;
 
 #[derive(Debug, Clone)]
@@ -14,7 +14,13 @@ pub struct HistogramData {
 
 impl Default for HistogramData {
     fn default() -> Self {
-        Self { r: [0; 256], g: [0; 256], b: [0; 256], lum: [0; 256], max: 0 }
+        Self {
+            r: [0; 256],
+            g: [0; 256],
+            b: [0; 256],
+            lum: [0; 256],
+            max: 0,
+        }
     }
 }
 
@@ -28,11 +34,19 @@ impl HistogramData {
             d.r[px[0] as usize] += 1;
             d.g[px[1] as usize] += 1;
             d.b[px[2] as usize] += 1;
-            let lum = (0.2126 * px[0] as f32 + 0.7152 * px[1] as f32 + 0.0722 * px[2] as f32) as usize;
+            let lum =
+                (0.2126 * px[0] as f32 + 0.7152 * px[1] as f32 + 0.0722 * px[2] as f32) as usize;
             d.lum[lum.min(255)] += 1;
             count += 1;
         }
-        let max = d.r.iter().chain(d.g.iter()).chain(d.b.iter()).copied().max().unwrap_or(0).max(1);
+        let max =
+            d.r.iter()
+                .chain(d.g.iter())
+                .chain(d.b.iter())
+                .copied()
+                .max()
+                .unwrap_or(0)
+                .max(1);
         d.max = max;
         let _ = count;
         d
@@ -83,23 +97,39 @@ impl Histogram {
             points.push(Pos2::new(rect.left(), rect.bottom()));
             for (i, v) in vals.iter().enumerate() {
                 let x = rect.left() + rect.width() * i as f32 / 255.0;
-                let h = (v.clone() as f32 / max).sqrt() * (rect.height() - 4.0);
+                let h = (*v as f32 / max).sqrt() * (rect.height() - 4.0);
                 points.push(Pos2::new(x, rect.bottom() - h));
             }
             points.push(Pos2::new(rect.right(), rect.bottom()));
-            painter.add(egui::Shape::convex_polygon(points, color, egui::Stroke::NONE));
+            painter.add(egui::Shape::convex_polygon(
+                points,
+                color,
+                egui::Stroke::NONE,
+            ));
         };
         if self.show_lum {
             draw_channel(&self.data.lum, Color32::from_white_alpha(50), &painter);
         }
         if self.show_r {
-            draw_channel(&self.data.r, Color32::from_rgba_unmultiplied(255, 60, 60, 60), &painter);
+            draw_channel(
+                &self.data.r,
+                Color32::from_rgba_unmultiplied(255, 60, 60, 60),
+                &painter,
+            );
         }
         if self.show_g {
-            draw_channel(&self.data.g, Color32::from_rgba_unmultiplied(60, 255, 60, 60), &painter);
+            draw_channel(
+                &self.data.g,
+                Color32::from_rgba_unmultiplied(60, 255, 60, 60),
+                &painter,
+            );
         }
         if self.show_b {
-            draw_channel(&self.data.b, Color32::from_rgba_unmultiplied(60, 120, 255, 60), &painter);
+            draw_channel(
+                &self.data.b,
+                Color32::from_rgba_unmultiplied(60, 120, 255, 60),
+                &painter,
+            );
         }
         // Quarter grid lines
         for i in 1..4 {
@@ -109,7 +139,12 @@ impl Histogram {
                 egui::Stroke::new(1.0, Color32::from_white_alpha(18)),
             );
         }
-        painter.rect_stroke(rect, 2.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            rect,
+            2.0,
+            egui::Stroke::new(1.0, Color32::from_white_alpha(40)),
+            egui::StrokeKind::Inside,
+        );
     }
 }
 

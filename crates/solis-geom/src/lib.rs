@@ -7,7 +7,7 @@ pub mod path;
 pub mod stroke;
 
 pub use affine::Affine;
-pub use path::{Path, PathVerb, SubPath, FillRule};
+pub use path::{FillRule, Path, PathVerb, SubPath};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Point {
@@ -23,7 +23,10 @@ impl Point {
         ((self.x - other.x).powi(2) + (self.y - other.y).powi(2)).sqrt()
     }
     pub fn lerp(self, other: Point, t: f32) -> Point {
-        Point::new(self.x + (other.x - self.x) * t, self.y + (other.y - self.y) * t)
+        Point::new(
+            self.x + (other.x - self.x) * t,
+            self.y + (other.y - self.y) * t,
+        )
     }
     pub fn add(self, o: Point) -> Point {
         Point::new(self.x + o.x, self.y + o.y)
@@ -104,7 +107,12 @@ impl Rect {
         Rect::new(x0, y0, x1 - x0, y1 - y0)
     }
     pub fn expand(&self, by: f32) -> Rect {
-        Rect::new(self.x - by, self.y - by, self.w + by * 2.0, self.h + by * 2.0)
+        Rect::new(
+            self.x - by,
+            self.y - by,
+            self.w + by * 2.0,
+            self.h + by * 2.0,
+        )
     }
     pub fn is_empty(&self) -> bool {
         self.w <= 0.0 || self.h <= 0.0

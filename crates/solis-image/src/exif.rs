@@ -39,7 +39,10 @@ impl ImageMeta {
 }
 
 pub fn read_meta(bytes: &[u8]) -> Result<ImageMeta> {
-    let mut meta = ImageMeta { orientation: 1, ..Default::default() };
+    let mut meta = ImageMeta {
+        orientation: 1,
+        ..Default::default()
+    };
     let exif = match exif::Reader::new().read_from_container(&mut std::io::Cursor::new(bytes)) {
         Ok(e) => e,
         Err(_) => return Ok(meta),
@@ -57,8 +60,12 @@ pub fn read_meta(bytes: &[u8]) -> Result<ImageMeta> {
                     }
                 }
             }
-            exif::Tag::Make if is_ifd0 => meta.camera_make = Some(value.trim_matches('"').to_string()),
-            exif::Tag::Model if is_ifd0 => meta.camera_model = Some(value.trim_matches('"').to_string()),
+            exif::Tag::Make if is_ifd0 => {
+                meta.camera_make = Some(value.trim_matches('"').to_string())
+            }
+            exif::Tag::Model if is_ifd0 => {
+                meta.camera_model = Some(value.trim_matches('"').to_string())
+            }
             exif::Tag::LensModel => meta.lens = Some(value.trim_matches('"').to_string()),
             exif::Tag::PhotographicSensitivity => {
                 if let exif::Value::Short(v) = &field.value {
@@ -92,7 +99,10 @@ pub fn read_meta(bytes: &[u8]) -> Result<ImageMeta> {
             None
         }
     };
-    if let (Some(lat), Some(lon)) = (gps_val(exif::Tag::GPSLatitude), gps_val(exif::Tag::GPSLongitude)) {
+    if let (Some(lat), Some(lon)) = (
+        gps_val(exif::Tag::GPSLatitude),
+        gps_val(exif::Tag::GPSLongitude),
+    ) {
         meta.gps = Some((lat, lon));
     }
     Ok(meta)

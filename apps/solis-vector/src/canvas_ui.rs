@@ -32,9 +32,12 @@ impl VectorApp {
             self.draw_rulers(ui, avail, doc_w, doc_h);
         }
 
-        let (response, doc_ptr) =
-            self.canvas
-                .show_with_response(ui, &proof, self.state.revision, Color32::from_rgb(28, 29, 33));
+        let (response, doc_ptr) = self.canvas.show_with_response(
+            ui,
+            &proof,
+            self.state.revision,
+            Color32::from_rgb(28, 29, 33),
+        );
         let viewport = self.canvas.viewport_rect();
         // The canvas reports pointer position in proof pixels; add the artboard offset
         // so everything downstream works in document units.
@@ -51,9 +54,12 @@ impl VectorApp {
         if self.state.tool.paints() || self.state.tool == Tool::Pen {
             if let Some(p) = self.state.cursor_doc {
                 let r = (self.state.stroke.width * 0.5).max(1.0);
-                self.canvas
-                    .overlay(&painter, doc_w, doc_h)
-                    .brush_circle(p.x - ab.offset_x, p.y - ab.offset_y, r, Color32::WHITE);
+                self.canvas.overlay(&painter, doc_w, doc_h).brush_circle(
+                    p.x - ab.offset_x,
+                    p.y - ab.offset_y,
+                    r,
+                    Color32::WHITE,
+                );
             }
         }
         painter.rect_stroke(
@@ -69,7 +75,10 @@ impl VectorApp {
     /// Convert a document-space point to a canvas (proof-pixel) coordinate.
     fn to_canvas(&self, p: Point) -> Point {
         let ab = self.host.doc.artboard();
-        Point::new((p.x - ab.offset_x) * self.device_scale(), (p.y - ab.offset_y) * self.device_scale())
+        Point::new(
+            (p.x - ab.offset_x) * self.device_scale(),
+            (p.y - ab.offset_y) * self.device_scale(),
+        )
     }
 
     /// Convert a canvas (proof-pixel) point back into document space.
@@ -90,18 +99,26 @@ impl VectorApp {
         painter.rect_filled(top, 0.0, bg);
         painter.rect_filled(left, 0.0, bg);
         painter.line_segment(
-            [Pos2::new(avail.left(), avail.top() + band), Pos2::new(avail.right(), avail.top() + band)],
+            [
+                Pos2::new(avail.left(), avail.top() + band),
+                Pos2::new(avail.right(), avail.top() + band),
+            ],
             Stroke::new(1.0, Color32::from_white_alpha(30)),
         );
         painter.line_segment(
-            [Pos2::new(avail.left() + band, avail.top()), Pos2::new(avail.left() + band, avail.bottom())],
+            [
+                Pos2::new(avail.left() + band, avail.top()),
+                Pos2::new(avail.left() + band, avail.bottom()),
+            ],
             Stroke::new(1.0, Color32::from_white_alpha(30)),
         );
 
         // Choose a tick step that yields 40-120 px between labelled ticks.
         let zoom = self.canvas.zoom * self.device_scale();
         let mut step = 1.0f32;
-        for candidate in [1.0f32, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0] {
+        for candidate in [
+            1.0f32, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0,
+        ] {
             if candidate * zoom >= 48.0 {
                 step = candidate;
                 break;
@@ -109,12 +126,9 @@ impl VectorApp {
             step = candidate;
         }
         let view = self.canvas.viewport_rect();
-        let origin = self.canvas.doc_to_screen(
-            Pos2::new(0.0, 0.0),
-            view,
-            doc_w,
-            doc_h,
-        );
+        let origin = self
+            .canvas
+            .doc_to_screen(Pos2::new(0.0, 0.0), view, doc_w, doc_h);
         let text_color = Color32::from_rgb(160, 165, 175);
         // Horizontal ruler.
         let mut i = 0;
@@ -126,7 +140,10 @@ impl VectorApp {
             }
             if x >= avail.left() + band {
                 painter.line_segment(
-                    [Pos2::new(x, avail.top() + band - 6.0), Pos2::new(x, avail.top() + band)],
+                    [
+                        Pos2::new(x, avail.top() + band - 6.0),
+                        Pos2::new(x, avail.top() + band),
+                    ],
                     Stroke::new(1.0, Color32::from_white_alpha(60)),
                 );
                 if i % 2 == 0 {
@@ -151,7 +168,10 @@ impl VectorApp {
             }
             if y >= avail.top() + band {
                 painter.line_segment(
-                    [Pos2::new(avail.left() + band - 6.0, y), Pos2::new(avail.left() + band, y)],
+                    [
+                        Pos2::new(avail.left() + band - 6.0, y),
+                        Pos2::new(avail.left() + band, y),
+                    ],
                     Stroke::new(1.0, Color32::from_white_alpha(60)),
                 );
                 if i % 2 == 0 {
@@ -177,10 +197,22 @@ impl VectorApp {
         let ov = self.canvas.overlay(painter, doc_w, doc_h);
         let c = Color32::from_rgb(90, 190, 255);
         for x in &self.host.doc.guides_x {
-            ov.line(*x, -1e5, *x, 1e5, Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 90));
+            ov.line(
+                *x,
+                -1e5,
+                *x,
+                1e5,
+                Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 90),
+            );
         }
         for y in &self.host.doc.guides_y {
-            ov.line(-1e5, *y, 1e5, *y, Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 90));
+            ov.line(
+                -1e5,
+                *y,
+                1e5,
+                *y,
+                Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), 90),
+            );
         }
     }
 
@@ -230,7 +262,11 @@ impl VectorApp {
             ] {
                 ov.handle(hx, hy, accent);
             }
-            ov.handle(b.center().x, b.y - 28.0 / self.canvas.zoom.max(0.05), Color32::from_rgb(250, 200, 90));
+            ov.handle(
+                b.center().x,
+                b.y - 28.0 / self.canvas.zoom.max(0.05),
+                Color32::from_rgb(250, 200, 90),
+            );
         }
     }
 
@@ -251,7 +287,10 @@ impl VectorApp {
                 let path = live.to_path();
                 let ab = self.host.doc.artboard();
                 for poly in path.flatten(0.5) {
-                    let pts: Vec<Pos2> = poly.iter().map(|p| ov.to_screen(p.x - ab.offset_x, p.y - ab.offset_y)).collect();
+                    let pts: Vec<Pos2> = poly
+                        .iter()
+                        .map(|p| ov.to_screen(p.x - ab.offset_x, p.y - ab.offset_y))
+                        .collect();
                     if pts.len() >= 2 {
                         painter.add(egui::Shape::line(pts, white));
                     }
@@ -264,19 +303,35 @@ impl VectorApp {
             }
             Gesture::Freehand { points } => {
                 let ab = self.host.doc.artboard();
-                let pts: Vec<Pos2> = points.iter().map(|p| ov.to_screen(p.x - ab.offset_x, p.y - ab.offset_y)).collect();
+                let pts: Vec<Pos2> = points
+                    .iter()
+                    .map(|p| ov.to_screen(p.x - ab.offset_x, p.y - ab.offset_y))
+                    .collect();
                 if pts.len() >= 2 {
-                    painter.add(egui::Shape::line(pts, Stroke::new(2.0, Color32::from_rgb(120, 200, 255))));
+                    painter.add(egui::Shape::line(
+                        pts,
+                        Stroke::new(2.0, Color32::from_rgb(120, 200, 255)),
+                    ));
                 }
             }
             Gesture::Lasso { points } => {
                 let ab = self.host.doc.artboard();
-                let pts: Vec<Pos2> = points.iter().map(|p| ov.to_screen(p.x - ab.offset_x, p.y - ab.offset_y)).collect();
+                let pts: Vec<Pos2> = points
+                    .iter()
+                    .map(|p| ov.to_screen(p.x - ab.offset_x, p.y - ab.offset_y))
+                    .collect();
                 if pts.len() >= 2 {
-                    painter.add(egui::Shape::line(pts, Stroke::new(1.0, Color32::from_rgb(255, 220, 120))));
+                    painter.add(egui::Shape::line(
+                        pts,
+                        Stroke::new(1.0, Color32::from_rgb(255, 220, 120)),
+                    ));
                 }
             }
-            Gesture::Move { .. } | Gesture::Scale { .. } | Gesture::Rotate { .. } | Gesture::PenPath { .. } | Gesture::None => {}
+            Gesture::Move { .. }
+            | Gesture::Scale { .. }
+            | Gesture::Rotate { .. }
+            | Gesture::PenPath { .. }
+            | Gesture::None => {}
         }
     }
 
@@ -288,7 +343,10 @@ impl VectorApp {
         let ov = self.canvas.overlay(painter, doc_w, doc_h);
         let ab = self.host.doc.artboard();
         let accent = Color32::from_rgb(120, 200, 255);
-        let mut screen: Vec<Pos2> = pts.iter().map(|p| ov.to_screen(p.x - ab.offset_x, p.y - ab.offset_y)).collect();
+        let mut screen: Vec<Pos2> = pts
+            .iter()
+            .map(|p| ov.to_screen(p.x - ab.offset_x, p.y - ab.offset_y))
+            .collect();
         if let Some(cur) = self.state.cursor_doc {
             screen.push(ov.to_screen(cur.x - ab.offset_x, cur.y - ab.offset_y));
         }
@@ -313,7 +371,12 @@ impl VectorApp {
         self.modifiers_shift = ui.input(|i| i.modifiers.shift);
         let alt = ui.input(|i| i.modifiers.alt);
         let ab = self.host.doc.artboard().clone();
-        let to_doc = |p: Pos2| Point::new(p.x / self.device_scale() + ab.offset_x, p.y / self.device_scale() + ab.offset_y);
+        let to_doc = |p: Pos2| {
+            Point::new(
+                p.x / self.device_scale() + ab.offset_x,
+                p.y / self.device_scale() + ab.offset_y,
+            )
+        };
         let cursor = doc_ptr.map(to_doc);
 
         // --- zoom tool: click to zoom in, Alt+click to zoom out
@@ -351,16 +414,28 @@ impl VectorApp {
         if self.state.tool.is_drag_shape() {
             if response.drag_started() {
                 self.checkpoint("Draw Shape");
-                self.state.gesture = Gesture::Shape { start: snapped, current: snapped };
+                self.state.gesture = Gesture::Shape {
+                    start: snapped,
+                    current: snapped,
+                };
             }
             if response.dragged() {
                 if let Gesture::Shape { start, .. } = self.state.gesture {
-                    self.state.gesture = Gesture::Shape { start, current: snapped };
+                    self.state.gesture = Gesture::Shape {
+                        start,
+                        current: snapped,
+                    };
                 }
             }
             if response.drag_stopped() {
                 if let Gesture::Shape { start, current } = self.state.gesture.clone() {
-                    if let Some(live) = state::shape_from_drag(self.state.tool, start, current, &self.prefs, self.modifiers_shift) {
+                    if let Some(live) = state::shape_from_drag(
+                        self.state.tool,
+                        start,
+                        current,
+                        &self.prefs,
+                        self.modifiers_shift,
+                    ) {
                         self.add_live_shape_pub(live);
                     } else {
                         self.host.undo();
@@ -398,11 +473,14 @@ impl VectorApp {
         // ---- eyedropper
         if self.state.tool == Tool::Eyedropper {
             if response.clicked() {
-                if let Some(i) = crate::ops::object_at(&self.host.doc, p, 2.0 / self.canvas.zoom.max(0.05)) {
+                if let Some(i) =
+                    crate::ops::object_at(&self.host.doc, p, 2.0 / self.canvas.zoom.max(0.05))
+                {
                     let o = self.host.doc.objects[i].clone();
                     self.state.fill = o.style.fill.clone();
                     self.state.stroke = o.style.stroke.clone();
-                    self.state.notify(format!("Picked fill from {}", o.name), true);
+                    self.state
+                        .notify(format!("Picked fill from {}", o.name), true);
                 } else {
                     self.state.notify("Nothing under the cursor", false);
                 }
@@ -430,7 +508,8 @@ impl VectorApp {
                     }
                 }
                 if !cut {
-                    self.state.notify("Click on a closed path edge to cut it", false);
+                    self.state
+                        .notify("Click on a closed path edge to cut it", false);
                 }
             }
             return;
@@ -456,11 +535,17 @@ impl VectorApp {
         // ---- freehand tools
         if self.state.tool == Tool::Pencil || self.state.tool == Tool::Brush {
             if response.drag_started() {
-                self.state.gesture = Gesture::Freehand { points: vec![snapped] };
+                self.state.gesture = Gesture::Freehand {
+                    points: vec![snapped],
+                };
             }
             if response.dragged() {
                 if let Gesture::Freehand { points } = &mut self.state.gesture {
-                    if points.last().map(|l| l.dist(snapped) > 0.75).unwrap_or(true) {
+                    if points
+                        .last()
+                        .map(|l| l.dist(snapped) > 0.75)
+                        .unwrap_or(true)
+                    {
                         points.push(snapped);
                     }
                 }
@@ -475,13 +560,19 @@ impl VectorApp {
                             sp.line_to(*q);
                         }
                         path.subpaths.push(sp);
-                        let name = if self.state.tool == Tool::Brush { "Brush Stroke" } else { "Pencil Path" };
+                        let name = if self.state.tool == Tool::Brush {
+                            "Brush Stroke"
+                        } else {
+                            "Pencil Path"
+                        };
                         let idx = self.add_object(name, path);
                         if self.state.tool == Tool::Brush {
-                            self.host.doc.objects[idx].style.stroke.brush = self.state.brush.clone();
+                            self.host.doc.objects[idx].style.stroke.brush =
+                                self.state.brush.clone();
                             if !self.host.doc.objects[idx].style.stroke.is_visible() {
                                 self.host.doc.objects[idx].style.stroke.width = 6.0;
-                                self.host.doc.objects[idx].style.stroke.paint = PaintStyle::Solid(Rgba8::BLACK);
+                                self.host.doc.objects[idx].style.stroke.paint =
+                                    PaintStyle::Solid(Rgba8::BLACK);
                             }
                         }
                         // Slight simplification keeps the node count reasonable.
@@ -523,11 +614,19 @@ impl VectorApp {
                         if let Some(b) = b {
                             let c = b.center();
                             let a0 = (snapped.y - c.y).atan2(snapped.x - c.x);
-                            self.state.gesture = Gesture::Rotate { center: c, start_angle: a0 };
+                            self.state.gesture = Gesture::Rotate {
+                                center: c,
+                                start_angle: a0,
+                            };
                         }
                     } else {
-                        let b = crate::ops::selection_bounds(&self.host.doc).unwrap_or_else(|| GRect::new(0.0, 0.0, 1.0, 1.0));
-                        self.state.gesture = Gesture::Scale { pivot: pivot_for(handle, b), start: snapped, handle };
+                        let b = crate::ops::selection_bounds(&self.host.doc)
+                            .unwrap_or_else(|| GRect::new(0.0, 0.0, 1.0, 1.0));
+                        self.state.gesture = Gesture::Scale {
+                            pivot: pivot_for(handle, b),
+                            start: snapped,
+                            handle,
+                        };
                         self.scale_start_bounds = Some(b);
                     }
                     return;
@@ -558,7 +657,10 @@ impl VectorApp {
                     if !self.modifiers_shift {
                         self.host.doc.clear_selection();
                     }
-                    self.state.gesture = Gesture::Marquee { start: snapped, current: snapped };
+                    self.state.gesture = Gesture::Marquee {
+                        start: snapped,
+                        current: snapped,
+                    };
                 }
             } else {
                 // Direct selection: pick the nearest anchor of the active path.
@@ -581,20 +683,39 @@ impl VectorApp {
                     self.touch();
                 }
                 Gesture::Marquee { start, .. } => {
-                    self.state.gesture = Gesture::Marquee { start, current: snapped };
+                    self.state.gesture = Gesture::Marquee {
+                        start,
+                        current: snapped,
+                    };
                 }
-                Gesture::Scale { pivot, start, handle } => {
-                    let b0 = self.scale_start_bounds.unwrap_or(GRect::new(0.0, 0.0, 1.0, 1.0));
+                Gesture::Scale {
+                    pivot,
+                    start,
+                    handle,
+                } => {
+                    let b0 = self
+                        .scale_start_bounds
+                        .unwrap_or(GRect::new(0.0, 0.0, 1.0, 1.0));
                     let (sx, sy) = scale_factors(handle, pivot, start, snapped, b0);
                     crate::ops::scale_selection(&mut self.host.doc, pivot, sx, sy);
-                    self.state.gesture = Gesture::Scale { pivot, start: snapped, handle };
+                    self.state.gesture = Gesture::Scale {
+                        pivot,
+                        start: snapped,
+                        handle,
+                    };
                     self.touch();
                 }
-                Gesture::Rotate { center, start_angle } => {
+                Gesture::Rotate {
+                    center,
+                    start_angle,
+                } => {
                     let a = (snapped.y - center.y).atan2(snapped.x - center.x);
                     let delta = a - start_angle;
                     crate::ops::rotate_selection(&mut self.host.doc, center, delta);
-                    self.state.gesture = Gesture::Rotate { center, start_angle: a };
+                    self.state.gesture = Gesture::Rotate {
+                        center,
+                        start_angle: a,
+                    };
                     self.state.snap_hint = Some(format!("{:.1}°", delta.to_degrees()));
                     self.touch();
                 }
@@ -616,7 +737,10 @@ impl VectorApp {
                             self.host.doc.selection.push(id);
                         }
                     }
-                    self.state.notify(format!("{} object(s) selected", self.host.doc.selection.len()), true);
+                    self.state.notify(
+                        format!("{} object(s) selected", self.host.doc.selection.len()),
+                        true,
+                    );
                 }
                 Gesture::Move { .. } => {
                     self.state.drag_copy = false;
@@ -689,10 +813,14 @@ impl VectorApp {
 
     /// Move the dragged anchor, adjusting the adjacent segments' endpoints.
     fn move_anchor(&mut self, idx: usize, sub: usize, verb: usize, to: Point) {
-        let Some(o) = self.host.doc.objects.get_mut(idx) else { return };
+        let Some(o) = self.host.doc.objects.get_mut(idx) else {
+            return;
+        };
         let inv = o.transform.invert().unwrap_or(Affine::IDENTITY);
         let local = inv.apply(to);
-        let Some(sp) = o.path.subpaths.get_mut(sub) else { return };
+        let Some(sp) = o.path.subpaths.get_mut(sub) else {
+            return;
+        };
         if verb == usize::MAX {
             // Move the subpath origin; the first verb's start follows automatically
             // because verbs store absolute coordinates, so patch verb 0 too.
@@ -746,10 +874,18 @@ fn scale_factors(handle: u8, pivot: Point, start: Point, current: Point, b0: GRe
     let vertical_edge = matches!(handle, 3 | 7);
     if horizontal_edge {
         let base = if b0.h.abs() > 1e-6 { d0.y / b0.h } else { 1.0 };
-        sy = if base.abs() > 1e-4 { d1.y / b0.h / base } else { 1.0 };
+        sy = if base.abs() > 1e-4 {
+            d1.y / b0.h / base
+        } else {
+            1.0
+        };
     } else if vertical_edge {
         let base = if b0.w.abs() > 1e-6 { d0.x / b0.w } else { 1.0 };
-        sx = if base.abs() > 1e-4 { d1.x / b0.w / base } else { 1.0 };
+        sx = if base.abs() > 1e-4 {
+            d1.x / b0.w / base
+        } else {
+            1.0
+        };
     } else {
         if d0.x.abs() > 1e-4 {
             sx = d1.x / d0.x;
@@ -805,7 +941,12 @@ impl VectorApp {
         let o = VectorObject::new(
             0,
             "Frame",
-            Path::rect(GRect::new(ab.x + 40.0, ab.y + 40.0, ab.w - 80.0, ab.h - 80.0)),
+            Path::rect(GRect::new(
+                ab.x + 40.0,
+                ab.y + 40.0,
+                ab.w - 80.0,
+                ab.h - 80.0,
+            )),
         );
         let mut o = o;
         o.style = doc::FillStroke::stroked(Rgba8::new(30, 30, 30, 255), 2.0);

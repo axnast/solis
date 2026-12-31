@@ -104,7 +104,8 @@ impl Mixer {
                     }
                     for out_c in 0..2 {
                         let src_c = out_c.min(clip.buffer.num_channels().saturating_sub(1));
-                        rendered.channels[out_c][dst_i] += clip.buffer.channels[src_c][clip.source_offset + i] * g;
+                        rendered.channels[out_c][dst_i] +=
+                            clip.buffer.channels[src_c][clip.source_offset + i] * g;
                     }
                 }
             }
@@ -152,11 +153,25 @@ mod tests {
         let sr = 48000;
         let mut m = Mixer::new(sr);
         let t1 = Track {
-            clips: vec![Clip { buffer: tone(1000, sr, 0.5), start_frame: 0, source_offset: 0, gain_db: 0.0, fade_in_frames: 0, fade_out_frames: 0 }],
+            clips: vec![Clip {
+                buffer: tone(1000, sr, 0.5),
+                start_frame: 0,
+                source_offset: 0,
+                gain_db: 0.0,
+                fade_in_frames: 0,
+                fade_out_frames: 0,
+            }],
             ..Track::new("A")
         };
         let t2 = Track {
-            clips: vec![Clip { buffer: tone(1000, sr, 0.5), start_frame: 0, source_offset: 0, gain_db: 0.0, fade_in_frames: 0, fade_out_frames: 0 }],
+            clips: vec![Clip {
+                buffer: tone(1000, sr, 0.5),
+                start_frame: 0,
+                source_offset: 0,
+                gain_db: 0.0,
+                fade_in_frames: 0,
+                fade_out_frames: 0,
+            }],
             ..Track::new("B")
         };
         m.add_track(t1);
@@ -172,7 +187,14 @@ mod tests {
         let mut m = Mixer::new(sr);
         let mut t = Track::new("Muted");
         t.muted = true;
-        t.clips.push(Clip { buffer: tone(100, sr, 1.0), start_frame: 0, source_offset: 0, gain_db: 0.0, fade_in_frames: 0, fade_out_frames: 0 });
+        t.clips.push(Clip {
+            buffer: tone(100, sr, 1.0),
+            start_frame: 0,
+            source_offset: 0,
+            gain_db: 0.0,
+            fade_in_frames: 0,
+            fade_out_frames: 0,
+        });
         m.add_track(t);
         let out = m.render();
         assert!(out.peak() < 1e-6);
@@ -184,7 +206,14 @@ mod tests {
         let mut m = Mixer::new(sr);
         let mut t = Track::new("Left");
         t.pan = -1.0;
-        t.clips.push(Clip { buffer: tone(100, sr, 1.0), start_frame: 0, source_offset: 0, gain_db: 0.0, fade_in_frames: 0, fade_out_frames: 0 });
+        t.clips.push(Clip {
+            buffer: tone(100, sr, 1.0),
+            start_frame: 0,
+            source_offset: 0,
+            gain_db: 0.0,
+            fade_in_frames: 0,
+            fade_out_frames: 0,
+        });
         m.add_track(t);
         let out = m.render();
         assert!(out.channels[1].iter().all(|v| v.abs() < 1e-3));

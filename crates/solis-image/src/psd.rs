@@ -87,7 +87,9 @@ pub fn read_psd(bytes: &[u8]) -> Result<PsdDocument> {
     let width = psd.width();
     let height = psd.height();
     if width == 0 || height == 0 || (width as u64) * (height as u64) > 200_000_000 {
-        return Err(SolisError::ResourceLimit(format!("psd dimensions {width}x{height}")));
+        return Err(SolisError::ResourceLimit(format!(
+            "psd dimensions {width}x{height}"
+        )));
     }
     let mut layers = Vec::new();
     for l in psd.layers() {
@@ -122,12 +124,22 @@ pub fn read_psd(bytes: &[u8]) -> Result<PsdDocument> {
     } else {
         None
     };
-    Ok(PsdDocument { width, height, layers, composite })
+    Ok(PsdDocument {
+        width,
+        height,
+        layers,
+        composite,
+    })
 }
 
 /// Export a stack of layers as a PSD. `layers` are in bottom-to-top order.
 /// `composite` is the flattened image written to the merged image data section.
-pub fn write_psd(width: u32, height: u32, layers: &[PsdLayerData], composite: &Surface) -> Result<Vec<u8>> {
+pub fn write_psd(
+    width: u32,
+    height: u32,
+    layers: &[PsdLayerData],
+    composite: &Surface,
+) -> Result<Vec<u8>> {
     if width == 0 || height == 0 || composite.width != width || composite.height != height {
         return Err(SolisError::invalid("psd export: invalid dimensions"));
     }
@@ -141,7 +153,7 @@ pub fn write_psd(width: u32, height: u32, layers: &[PsdLayerData], composite: &S
     out.extend_from_slice(&width.to_be_bytes());
     out.extend_from_slice(&8u16.to_be_bytes()); // depth
     out.extend_from_slice(&3u16.to_be_bytes()); // RGB color mode
-    // ---- Color mode data ----
+                                                // ---- Color mode data ----
     out.extend_from_slice(&0u32.to_be_bytes());
     // ---- Image resources ----
     out.extend_from_slice(&0u32.to_be_bytes());
@@ -174,7 +186,7 @@ pub fn write_psd(width: u32, height: u32, layers: &[PsdLayerData], composite: &S
         layer_info.push(0); // clipping: base
         layer_info.push(if l.visible { 0x00 } else { 0x02 }); // flags: bit 1 = hidden
         layer_info.push(0); // filler
-        // Extra data: mask (0), blending ranges (0), pascal name padded to 4 bytes.
+                            // Extra data: mask (0), blending ranges (0), pascal name padded to 4 bytes.
         let mut extra: Vec<u8> = Vec::new();
         extra.extend_from_slice(&0u32.to_be_bytes());
         extra.extend_from_slice(&0u32.to_be_bytes());
@@ -182,7 +194,7 @@ pub fn write_psd(width: u32, height: u32, layers: &[PsdLayerData], composite: &S
         let name_len = name_bytes.len().min(255);
         extra.push(name_len as u8);
         extra.extend_from_slice(&name_bytes[..name_len]);
-        while extra.len() % 4 != 0 {
+        while !extra.len().is_multiple_of(4) {
             extra.push(0);
         }
         layer_info.extend_from_slice(&(extra.len() as u32).to_be_bytes());
@@ -190,11 +202,18 @@ pub fn write_psd(width: u32, height: u32, layers: &[PsdLayerData], composite: &S
     }
     // Channel image data (uncompressed = compression 0) for every layer in order.
     for l in layers {
-        let n = (l.surface.width * l.surface.height) as usize;
+        let _n = (l.surface.width * l.surface.height) as usize;
         // Channel data follows the same order as the channel ids above: A, R, G, B.
         for ch in [3usize, 0, 1, 2] {
             layer_info.extend_from_slice(&0u16.to_be_bytes()); // raw
-            let plane: Vec<u8> = l.surface.data.chunks_exact(4).map(|p| p[ch]).collect();
+            let plane: Vec<u8> = l
+                .surface
+                .data
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|p| p[ch])
+                .collect();
             layer_info.extend_from_slice(&plane);
         }
     }
@@ -214,10 +233,10 @@ pub fn write_psd(width: u32, height: u32, layers: &[PsdLayerData], composite: &S
     let n = (width * height) as usize;
     for ch in 0..4usize {
         match ch {
-            0 => out.extend(composite.data.chunks_exact(4).map(|p| p[0])),
-            1 => out.extend(composite.data.chunks_exact(4).map(|p| p[1])),
-            2 => out.extend(composite.data.chunks_exact(4).map(|p| p[2])),
-            _ => out.extend(composite.data.chunks_exact(4).map(|p| p[3])),
+            0 => out.extend(composite.data.as_chunks::<4>().0.iter().map(|p| p[0])),
+            1 => out.extend(composite.data.as_chunks::<4>().0.iter().map(|p| p[1])),
+            2 => out.extend(composite.data.as_chunks::<4>().0.iter().map(|p| p[2])),
+            _ => out.extend(composite.data.as_chunks::<4>().0.iter().map(|p| p[3])),
         }
     }
     let _ = n;
@@ -225,7 +244,13 @@ pub fn write_psd(width: u32, height: u32, layers: &[PsdLayerData], composite: &S
 }
 
 /// Build a PSD layer from a surface positioned at the document origin.
-pub fn layer_from_surface(name: &str, surface: &Surface, opacity: f32, mode: BlendMode, visible: bool) -> PsdLayerData {
+pub fn layer_from_surface(
+    name: &str,
+    surface: &Surface,
+    opacity: f32,
+    mode: BlendMode,
+    visible: bool,
+) -> PsdLayerData {
     PsdLayerData {
         name: name.to_string(),
         surface: surface.clone(),
@@ -293,7 +318,13 @@ mod tests {
     #[test]
     fn hidden_layer_flag_survives() {
         let s = Surface::filled(2, 2, Rgba8::WHITE);
-        let layers = vec![layer_from_surface("Hidden", &s, 1.0, BlendMode::Normal, false)];
+        let layers = vec![layer_from_surface(
+            "Hidden",
+            &s,
+            1.0,
+            BlendMode::Normal,
+            false,
+        )];
         let bytes = write_psd(2, 2, &layers, &s).unwrap();
         let doc = read_psd(&bytes).unwrap();
         assert!(!doc.layers[0].visible);

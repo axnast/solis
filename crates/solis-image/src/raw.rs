@@ -36,10 +36,18 @@ impl RawImage {
             for c in 0..3 {
                 let v = self.linear[i * 3 + c] * gains[c] * gain;
                 // Simple filmic shoulder
-                let mapped = if v <= 0.8 { v } else { 0.8 + (1.0 - (-(v - 0.8) * 2.5).exp()) * 0.2 };
+                let mapped = if v <= 0.8 {
+                    v
+                } else {
+                    0.8 + (1.0 - (-(v - 0.8) * 2.5).exp()) * 0.2
+                };
                 rgb[c] = solis_color::linear_to_srgb(mapped.clamp(0.0, 1.0));
             }
-            out.set(i as u32 % self.width, i as u32 / self.width, Rgba8::from_f32(rgb[0], rgb[1], rgb[2], 1.0));
+            out.set(
+                i as u32 % self.width,
+                i as u32 / self.width,
+                Rgba8::from_f32(rgb[0], rgb[1], rgb[2], 1.0),
+            );
         }
         out
     }
@@ -48,7 +56,19 @@ impl RawImage {
 pub fn is_raw_extension(ext: &str) -> bool {
     matches!(
         ext,
-        "dng" | "cr2" | "cr3" | "nef" | "arw" | "raf" | "orf" | "rw2" | "pef" | "srw" | "3fr" | "iiq" | "x3f"
+        "dng"
+            | "cr2"
+            | "cr3"
+            | "nef"
+            | "arw"
+            | "raf"
+            | "orf"
+            | "rw2"
+            | "pef"
+            | "srw"
+            | "3fr"
+            | "iiq"
+            | "x3f"
     )
 }
 
@@ -118,10 +138,22 @@ pub fn decode_raw(bytes: &[u8]) -> Result<RawImage> {
             let g = if c == 1 {
                 raw_at(xi, yi)
             } else {
-                (at_color(xi - 1, yi, 1) + at_color(xi + 1, yi, 1) + at_color(xi, yi - 1, 1) + at_color(xi, yi + 1, 1)) * 0.25
+                (at_color(xi - 1, yi, 1)
+                    + at_color(xi + 1, yi, 1)
+                    + at_color(xi, yi - 1, 1)
+                    + at_color(xi, yi + 1, 1))
+                    * 0.25
             };
-            let r = if c == 0 { raw_at(xi, yi) } else { at_color(xi, yi, 0) };
-            let b = if c == 2 { raw_at(xi, yi) } else { at_color(xi, yi, 2) };
+            let r = if c == 0 {
+                raw_at(xi, yi)
+            } else {
+                at_color(xi, yi, 0)
+            };
+            let b = if c == 2 {
+                raw_at(xi, yi)
+            } else {
+                at_color(xi, yi, 2)
+            };
             linear[i] = r;
             linear[i + 1] = g;
             linear[i + 2] = b;

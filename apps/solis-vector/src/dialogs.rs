@@ -2,7 +2,7 @@
 //! brush library, export (SVG/PDF/raster), preferences and the honest limitations list.
 
 use crate::doc::{self, Artboard, BrushStyle, PaintStyle, StrokePaint, VectorObject};
-use crate::state::{self, Prefs, Tool};
+use crate::state::{Prefs, Tool};
 use crate::ui::{Dialog, VectorApp};
 use egui::{Color32, RichText, Ui};
 use solis_color::Rgba8;
@@ -79,11 +79,21 @@ fn show_new_document(app: &mut VectorApp, ctx: &egui::Context) {
                 });
             ui.horizontal(|ui| {
                 ui.label("Width");
-                ui.add(egui::DragValue::new(&mut app.new_w).range(1.0..=20000.0).speed(1.0).suffix(" u"));
+                ui.add(
+                    egui::DragValue::new(&mut app.new_w)
+                        .range(1.0..=20000.0)
+                        .speed(1.0)
+                        .suffix(" u"),
+                );
             });
             ui.horizontal(|ui| {
                 ui.label("Height");
-                ui.add(egui::DragValue::new(&mut app.new_h).range(1.0..=20000.0).speed(1.0).suffix(" u"));
+                ui.add(
+                    egui::DragValue::new(&mut app.new_h)
+                        .range(1.0..=20000.0)
+                        .speed(1.0)
+                        .suffix(" u"),
+                );
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
@@ -113,7 +123,11 @@ fn show_setup(app: &mut VectorApp, ctx: &egui::Context) {
         .collapsible(false)
         .default_width(320.0)
         .show(ctx, |ui| {
-            let i = app.host.doc.active_artboard.min(app.host.doc.artboards.len().saturating_sub(1));
+            let i = app
+                .host
+                .doc
+                .active_artboard
+                .min(app.host.doc.artboards.len().saturating_sub(1));
             let mut changed = false;
             if let Some(ab) = app.host.doc.artboards.get_mut(i) {
                 ui.horizontal(|ui| {
@@ -123,11 +137,19 @@ fn show_setup(app: &mut VectorApp, ctx: &egui::Context) {
                 ui.horizontal(|ui| {
                     ui.label("Width");
                     changed |= ui
-                        .add(egui::DragValue::new(&mut ab.width).range(1.0..=20000.0).speed(1.0))
+                        .add(
+                            egui::DragValue::new(&mut ab.width)
+                                .range(1.0..=20000.0)
+                                .speed(1.0),
+                        )
                         .changed();
                     ui.label("Height");
                     changed |= ui
-                        .add(egui::DragValue::new(&mut ab.height).range(1.0..=20000.0).speed(1.0))
+                        .add(
+                            egui::DragValue::new(&mut ab.height)
+                                .range(1.0..=20000.0)
+                                .speed(1.0),
+                        )
                         .changed();
                 });
                 let mut c = crate::panels::color32(ab.background);
@@ -178,7 +200,11 @@ fn show_text_edit(app: &mut VectorApp, ctx: &egui::Context) {
             ui.label(RichText::new("Text content").size(12.0));
             let mut buf = app.text_buffer.clone();
             if ui
-                .add(egui::TextEdit::multiline(&mut buf).desired_rows(5).desired_width(400.0))
+                .add(
+                    egui::TextEdit::multiline(&mut buf)
+                        .desired_rows(5)
+                        .desired_width(400.0),
+                )
                 .changed()
             {
                 app.text_buffer = buf;
@@ -191,19 +217,30 @@ fn show_text_edit(app: &mut VectorApp, ctx: &egui::Context) {
                         .as_ref()
                         .map(|t| t.style.clone())
                         .unwrap_or_default();
-                    let mut max_w = app.host.doc.objects[i].text.as_ref().map(|t| t.max_width).unwrap_or(0.0);
+                    let mut max_w = app.host.doc.objects[i]
+                        .text
+                        .as_ref()
+                        .map(|t| t.max_width)
+                        .unwrap_or(0.0);
                     ui.horizontal(|ui| {
                         ui.label("Font");
                         egui::ComboBox::from_id_salt("font-family")
                             .selected_text(style.family.clone())
                             .width(200.0)
                             .show_ui(ui, |ui| {
-                                for fam in crate::text::family_list(app.fonts_ref()).into_iter().take(120) {
+                                for fam in crate::text::family_list(app.fonts_ref())
+                                    .into_iter()
+                                    .take(120)
+                                {
                                     ui.selectable_value(&mut style.family, fam.clone(), fam);
                                 }
                             });
                         ui.label("Size");
-                        ui.add(egui::DragValue::new(&mut style.size).range(4.0..=500.0).speed(0.5));
+                        ui.add(
+                            egui::DragValue::new(&mut style.size)
+                                .range(4.0..=500.0)
+                                .speed(0.5),
+                        );
                     });
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut style.bold, "Bold");
@@ -213,11 +250,23 @@ fn show_text_edit(app: &mut VectorApp, ctx: &egui::Context) {
                     });
                     ui.horizontal(|ui| {
                         ui.label("Tracking");
-                        ui.add(egui::DragValue::new(&mut style.letter_spacing).range(-5.0..=20.0).speed(0.05));
+                        ui.add(
+                            egui::DragValue::new(&mut style.letter_spacing)
+                                .range(-5.0..=20.0)
+                                .speed(0.05),
+                        );
                         ui.label("Line height");
-                        ui.add(egui::DragValue::new(&mut style.line_height).range(0.6..=3.0).speed(0.01));
+                        ui.add(
+                            egui::DragValue::new(&mut style.line_height)
+                                .range(0.6..=3.0)
+                                .speed(0.01),
+                        );
                         ui.label("Wrap");
-                        ui.add(egui::DragValue::new(&mut max_w).range(0.0..=4000.0).speed(1.0));
+                        ui.add(
+                            egui::DragValue::new(&mut max_w)
+                                .range(0.0..=4000.0)
+                                .speed(1.0),
+                        );
                     });
                     egui::ComboBox::from_id_salt("text-align")
                         .selected_text(format!("{:?}", style.align))
@@ -276,16 +325,37 @@ fn show_gradients(app: &mut VectorApp, ctx: &egui::Context) {
             let ab = app.host.doc.artboard().rect();
             ui.label(RichText::new("Presets apply to the selected objects' fills.").weak());
             let presets: [(&str, Rgba8, Rgba8); 6] = [
-                ("Sunset", Rgba8::new(255, 122, 89, 255), Rgba8::new(255, 214, 122, 255)),
-                ("Ocean", Rgba8::new(23, 92, 186, 255), Rgba8::new(126, 220, 226, 255)),
+                (
+                    "Sunset",
+                    Rgba8::new(255, 122, 89, 255),
+                    Rgba8::new(255, 214, 122, 255),
+                ),
+                (
+                    "Ocean",
+                    Rgba8::new(23, 92, 186, 255),
+                    Rgba8::new(126, 220, 226, 255),
+                ),
                 ("Mono", Rgba8::BLACK, Rgba8::WHITE),
-                ("Candy", Rgba8::new(214, 84, 191, 255), Rgba8::new(122, 196, 255, 255)),
-                ("Forest", Rgba8::new(26, 92, 60, 255), Rgba8::new(168, 208, 96, 255)),
-                ("Steel", Rgba8::new(72, 78, 92, 255), Rgba8::new(198, 206, 218, 255)),
+                (
+                    "Candy",
+                    Rgba8::new(214, 84, 191, 255),
+                    Rgba8::new(122, 196, 255, 255),
+                ),
+                (
+                    "Forest",
+                    Rgba8::new(26, 92, 60, 255),
+                    Rgba8::new(168, 208, 96, 255),
+                ),
+                (
+                    "Steel",
+                    Rgba8::new(72, 78, 92, 255),
+                    Rgba8::new(198, 206, 218, 255),
+                ),
             ];
             for (name, a, b) in presets {
                 ui.horizontal(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(egui::vec2(120.0, 16.0), egui::Sense::hover());
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::vec2(120.0, 16.0), egui::Sense::hover());
                     let p = ui.painter();
                     let mut mesh = egui::Mesh::default();
                     let l = crate::panels::color32(a);
@@ -311,7 +381,8 @@ fn show_gradients(app: &mut VectorApp, ctx: &egui::Context) {
                         };
                         let n = crate::ops::set_fill(&mut app.host.doc, app.state.fill.clone());
                         app.touch();
-                        app.state.notify(format!("Gradient applied to {n} object(s)"), true);
+                        app.state
+                            .notify(format!("Gradient applied to {n} object(s)"), true);
                     }
                     if ui.button(format!("Stroke · {name}")).clicked() {
                         app.state.stroke.paint = PaintStyle::Linear {
@@ -328,7 +399,8 @@ fn show_gradients(app: &mut VectorApp, ctx: &egui::Context) {
                             app.state.stroke.width,
                         );
                         app.touch();
-                        app.state.notify(format!("Stroke gradient on {n} object(s)"), true);
+                        app.state
+                            .notify(format!("Stroke gradient on {n} object(s)"), true);
                     }
                 });
             }
@@ -337,13 +409,21 @@ fn show_gradients(app: &mut VectorApp, ctx: &egui::Context) {
             if ui.button("Apply radial centred on each object").clicked() {
                 let ids = app.host.doc.selected_ids();
                 let mut n = 0;
-                for o in app.host.doc.objects.iter_mut().filter(|o| ids.contains(&o.id)) {
+                for o in app
+                    .host
+                    .doc
+                    .objects
+                    .iter_mut()
+                    .filter(|o| ids.contains(&o.id))
+                {
                     if let Some(b) = Some(o.bounds()) {
                         let (a, c) = match &o.style.fill {
-                            PaintStyle::Linear { stops, .. } | PaintStyle::Radial { stops, .. } => (
-                                stops.first().map(|s| s.1).unwrap_or(Rgba8::BLACK),
-                                stops.last().map(|s| s.1).unwrap_or(Rgba8::WHITE),
-                            ),
+                            PaintStyle::Linear { stops, .. } | PaintStyle::Radial { stops, .. } => {
+                                (
+                                    stops.first().map(|s| s.1).unwrap_or(Rgba8::BLACK),
+                                    stops.last().map(|s| s.1).unwrap_or(Rgba8::WHITE),
+                                )
+                            }
                             PaintStyle::Solid(col) => (*col, *col),
                             PaintStyle::None => (Rgba8::BLACK, Rgba8::WHITE),
                         };
@@ -357,7 +437,8 @@ fn show_gradients(app: &mut VectorApp, ctx: &egui::Context) {
                     }
                 }
                 app.touch();
-                app.state.notify(format!("Radial gradient on {n} object(s)"), true);
+                app.state
+                    .notify(format!("Radial gradient on {n} object(s)"), true);
             }
         });
     if !open {
@@ -376,7 +457,9 @@ fn show_brushes(app: &mut VectorApp, ctx: &egui::Context) {
         .show(ctx, |ui| {
             ui.label(RichText::new("Vector brushes replace a plain stroke with geometry.").weak());
             for name in BrushStyle::PRESETS {
-                let Some(mut b) = BrushStyle::builtin(name) else { continue };
+                let Some(mut b) = BrushStyle::builtin(name) else {
+                    continue;
+                };
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(name).strong());
                     ui.label(RichText::new(format!("{:?}", b.kind)).weak().size(11.0));
@@ -396,7 +479,8 @@ fn show_brushes(app: &mut VectorApp, ctx: &egui::Context) {
                         }
                         let n = crate::ops::set_brush(&mut app.host.doc, Some(b));
                         app.touch();
-                        app.state.notify(format!("{name} applied to {n} object(s)"), true);
+                        app.state
+                            .notify(format!("{name} applied to {n} object(s)"), true);
                     }
                 });
                 ui.separator();
@@ -445,7 +529,13 @@ fn show_export(app: &mut VectorApp, ctx: &egui::Context) {
                     .selected_text(format!("{:?}", app.export_format))
                     .width(90.0)
                     .show_ui(ui, |ui| {
-                        for f in [Format::Png, Format::Jpeg, Format::Tiff, Format::WebP, Format::Bmp] {
+                        for f in [
+                            Format::Png,
+                            Format::Jpeg,
+                            Format::Tiff,
+                            Format::WebP,
+                            Format::Bmp,
+                        ] {
                             ui.selectable_value(&mut app.export_format, f, format!("{f:?}"));
                         }
                     });
@@ -523,7 +613,10 @@ fn show_export_svg(app: &mut VectorApp, ctx: &egui::Context) {
                     app.export_path = p.to_string_lossy().to_string();
                 }
             }
-            ui.checkbox(&mut app.prefs.show_artboard_bg, "Include artboard background");
+            ui.checkbox(
+                &mut app.prefs.show_artboard_bg,
+                "Include artboard background",
+            );
             ui.label(
                 RichText::new(
                     "Gradients become <linearGradient>/<radialGradient> definitions, \
@@ -616,8 +709,18 @@ fn show_prefs(app: &mut VectorApp, ctx: &egui::Context) {
         .default_width(380.0)
         .show(ctx, |ui| {
             widgets::section(ui, "Editing");
-            widgets::labeled_slider(ui, "Snap distance", &mut app.prefs.snap_px, 0.0..=40.0, 1, " px");
-            ui.checkbox(&mut app.prefs.snap_guides, "Snap to guides and artboard edges");
+            widgets::labeled_slider(
+                ui,
+                "Snap distance",
+                &mut app.prefs.snap_px,
+                0.0..=40.0,
+                1,
+                " px",
+            );
+            ui.checkbox(
+                &mut app.prefs.snap_guides,
+                "Snap to guides and artboard edges",
+            );
             ui.checkbox(&mut app.prefs.show_guides, "Show guides");
             ui.checkbox(&mut app.prefs.rulers, "Show rulers");
             ui.checkbox(&mut app.prefs.show_artboard_bg, "Show artboard background");
@@ -626,20 +729,47 @@ fn show_prefs(app: &mut VectorApp, ctx: &egui::Context) {
             ui.horizontal(|ui| {
                 ui.label("Polygon sides");
                 let mut v = app.prefs.polygon_sides as f32;
-                if ui.add(egui::DragValue::new(&mut v).range(3.0..=64.0)).changed() {
+                if ui
+                    .add(egui::DragValue::new(&mut v).range(3.0..=64.0))
+                    .changed()
+                {
                     app.prefs.polygon_sides = v.round() as u32;
                 }
             });
             ui.horizontal(|ui| {
                 ui.label("Star points");
                 let mut v = app.prefs.star_points as f32;
-                if ui.add(egui::DragValue::new(&mut v).range(3.0..=64.0)).changed() {
+                if ui
+                    .add(egui::DragValue::new(&mut v).range(3.0..=64.0))
+                    .changed()
+                {
                     app.prefs.star_points = v.round() as u32;
                 }
             });
-            widgets::labeled_slider(ui, "Star inner", &mut app.prefs.star_inner, 0.05..=0.95, 2, "");
-            widgets::labeled_slider(ui, "Corner radius", &mut app.prefs.rect_corner, 0.0..=200.0, 1, " u");
-            widgets::labeled_slider(ui, "Spiral turns", &mut app.prefs.spiral_turns, 0.5..=20.0, 1, "");
+            widgets::labeled_slider(
+                ui,
+                "Star inner",
+                &mut app.prefs.star_inner,
+                0.05..=0.95,
+                2,
+                "",
+            );
+            widgets::labeled_slider(
+                ui,
+                "Corner radius",
+                &mut app.prefs.rect_corner,
+                0.0..=200.0,
+                1,
+                " u",
+            );
+            widgets::labeled_slider(
+                ui,
+                "Spiral turns",
+                &mut app.prefs.spiral_turns,
+                0.5..=20.0,
+                1,
+                "",
+            );
 
             widgets::section(ui, "Export defaults");
             widgets::labeled_slider(ui, "Scale", &mut app.prefs.export_scale, 0.1..=8.0, 2, "×");
@@ -652,7 +782,14 @@ fn show_prefs(app: &mut VectorApp, ctx: &egui::Context) {
             ui.horizontal(|ui| {
                 ui.label("Interval");
                 let mut m = app.prefs.autosave_minutes as f32;
-                if ui.add(egui::DragValue::new(&mut m).range(0.0..=60.0).suffix(" min")).changed() {
+                if ui
+                    .add(
+                        egui::DragValue::new(&mut m)
+                            .range(0.0..=60.0)
+                            .suffix(" min"),
+                    )
+                    .changed()
+                {
                     app.prefs.autosave_minutes = m.round() as u32;
                     app.host.autosave_interval_ms = app.prefs.autosave_minutes as u64 * 60_000;
                 }
@@ -669,7 +806,9 @@ fn show_prefs(app: &mut VectorApp, ctx: &egui::Context) {
                 match serde_json::to_string_pretty(&app.host.settings) {
                     Ok(s) => match std::fs::write(&p, s) {
                         Ok(()) => app.state.notify(format!("Saved {}", p.display()), true),
-                        Err(e) => app.state.notify(format!("Could not write settings: {e}"), false),
+                        Err(e) => app
+                            .state
+                            .notify(format!("Could not write settings: {e}"), false),
                     },
                     Err(e) => app.state.notify(format!("Serialise failed: {e}"), false),
                 }
@@ -733,24 +872,41 @@ pub fn sample_document() -> doc::Document {
     d.insert(sky, true);
 
     // Sun with a radial gradient.
-    let mut sun = VectorObject::new(0, "Sun", Path::ellipse(Point::new(700.0, 150.0), 62.0, 62.0));
+    let mut sun = VectorObject::new(
+        0,
+        "Sun",
+        Path::ellipse(Point::new(700.0, 150.0), 62.0, 62.0),
+    );
     sun.style.fill = PaintStyle::Radial {
         center: Point::new(700.0, 150.0),
         radius: 62.0,
-        stops: vec![(0.0, Rgba8::new(255, 246, 210, 255)), (1.0, Rgba8::new(255, 176, 72, 255))],
+        stops: vec![
+            (0.0, Rgba8::new(255, 246, 210, 255)),
+            (1.0, Rgba8::new(255, 176, 72, 255)),
+        ],
     };
     sun.style.fill_disabled = false;
     d.insert(sun, true);
 
     // Two hills built from live shapes so they stay editable.
     let mut hill_l = VectorObject::new(0, "Hill left", Path::new());
-    hill_l.live = Some(doc::LiveShape::Ellipse { cx: 250.0, cy: 560.0, rx: 340.0, ry: 210.0 });
+    hill_l.live = Some(doc::LiveShape::Ellipse {
+        cx: 250.0,
+        cy: 560.0,
+        rx: 340.0,
+        ry: 210.0,
+    });
     hill_l.path = hill_l.live.as_ref().unwrap().to_path();
     hill_l.style = doc::FillStroke::filled(Rgba8::new(58, 110, 88, 255));
     d.insert(hill_l, true);
 
     let mut hill_r = VectorObject::new(0, "Hill right", Path::new());
-    hill_r.live = Some(doc::LiveShape::Ellipse { cx: 660.0, cy: 600.0, rx: 300.0, ry: 180.0 });
+    hill_r.live = Some(doc::LiveShape::Ellipse {
+        cx: 660.0,
+        cy: 600.0,
+        rx: 300.0,
+        ry: 180.0,
+    });
     hill_r.path = hill_r.live.as_ref().unwrap().to_path();
     hill_r.style = doc::FillStroke::filled(Rgba8::new(36, 84, 66, 255));
     d.insert(hill_r, true);
@@ -758,7 +914,11 @@ pub fn sample_document() -> doc::Document {
     // A brush stroke crossing the sky (ribbon brush).
     let mut stroke_path = Path::new();
     let mut sp = solis_geom::SubPath::start(Point::new(60.0, 300.0));
-    sp.cubic_to(Point::new(220.0, 200.0), Point::new(420.0, 380.0), Point::new(620.0, 260.0));
+    sp.cubic_to(
+        Point::new(220.0, 200.0),
+        Point::new(420.0, 380.0),
+        Point::new(620.0, 260.0),
+    );
     stroke_path.subpaths.push(sp);
     let mut brush = VectorObject::new(0, "Brush stroke", stroke_path);
     brush.style = doc::FillStroke::stroked(Rgba8::new(255, 255, 255, 255), 10.0);

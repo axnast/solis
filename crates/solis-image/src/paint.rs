@@ -4,10 +4,10 @@
 //! editor, desktop publisher, motion graphics) goes through this single scanline
 //! rasterizer so results are consistent and allocation-bounded.
 
+use crate::surface::Surface;
 use solis_color::Rgba8;
 use solis_geom::stroke::{LineCap, LineJoin, StrokeStyle};
 use solis_geom::{FillRule, Path, Point, Rect};
-use crate::surface::Surface;
 
 /// Scanline coverage rasterizer. 4 sub-scanlines per pixel row with analytic
 /// horizontal coverage gives smooth edges without a per-pixel supersample buffer.
@@ -136,8 +136,16 @@ pub fn fill_path(surface: &mut Surface, path: &Path, color: Rgba8, opacity: f32)
 /// A paint source sampled per pixel in document coordinates.
 pub enum Paint<'a> {
     Solid(Rgba8),
-    Linear { from: Point, to: Point, stops: &'a [(f32, Rgba8)] },
-    Radial { center: Point, radius: f32, stops: &'a [(f32, Rgba8)] },
+    Linear {
+        from: Point,
+        to: Point,
+        stops: &'a [(f32, Rgba8)],
+    },
+    Radial {
+        center: Point,
+        radius: f32,
+        stops: &'a [(f32, Rgba8)],
+    },
 }
 
 impl Paint<'_> {
@@ -150,7 +158,11 @@ impl Paint<'_> {
                 let t = (Point::new(x, y).sub(*from).dot(d)) / len2;
                 sample_stops(stops, t.clamp(0.0, 1.0))
             }
-            Paint::Radial { center, radius, stops } => {
+            Paint::Radial {
+                center,
+                radius,
+                stops,
+            } => {
                 let dist = Point::new(x, y).dist(*center) / radius.max(1e-6);
                 sample_stops(stops, dist.clamp(0.0, 1.0))
             }
@@ -170,7 +182,11 @@ pub fn sample_stops(stops: &[(f32, Rgba8)], t: f32) -> Rgba8 {
         let (t0, c0) = w[0];
         let (t1, c1) = w[1];
         if t <= t1 {
-            let f = if (t1 - t0).abs() < 1e-6 { 0.0 } else { (t - t0) / (t1 - t0) };
+            let f = if (t1 - t0).abs() < 1e-6 {
+                0.0
+            } else {
+                (t - t0) / (t1 - t0)
+            };
             return c0.lerp(c1, f.clamp(0.0, 1.0));
         }
     }
@@ -197,14 +213,21 @@ pub fn fill_path_paint(surface: &mut Surface, path: &Path, paint: &Paint, opacit
                 continue;
             }
             let dst = surface.get(x, y);
-            let out = solis_color::composite(solis_color::BlendMode::Normal, dst.to_f32(), c.to_f32(), a);
+            let out =
+                solis_color::composite(solis_color::BlendMode::Normal, dst.to_f32(), c.to_f32(), a);
             surface.set(x, y, Rgba8::from_f32(out[0], out[1], out[2], out[3]));
         }
     }
 }
 
 /// Stroke a path with a solid color.
-pub fn stroke_path(surface: &mut Surface, path: &Path, color: Rgba8, style: StrokeStyle, opacity: f32) {
+pub fn stroke_path(
+    surface: &mut Surface,
+    path: &Path,
+    color: Rgba8,
+    style: StrokeStyle,
+    opacity: f32,
+) {
     let polys = path.flatten(0.25);
     let mut out = Path::new();
     for poly in &polys {
@@ -237,7 +260,11 @@ pub fn line(surface: &mut Surface, a: Point, b: Point, color: Rgba8, width_px: f
 
 /// Convert a coverage mask to a `Selection`-compatible mask (already 8-bit coverage).
 pub fn coverage_to_mask(cov: Vec<u8>, width: u32, height: u32) -> crate::selection::Selection {
-    crate::selection::Selection { width, height, mask: cov }
+    crate::selection::Selection {
+        width,
+        height,
+        mask: cov,
+    }
 }
 
 /// Rasterize a path into a standalone transparent surface (for shape layers).
@@ -250,7 +277,12 @@ pub fn path_to_surface(path: &Path, width: u32, height: u32, color: Rgba8) -> Su
 /// Bounding rect of a path snapped outwards to integers.
 pub fn path_pixel_bounds(path: &Path) -> Rect {
     let b = path.bounds();
-    Rect::new(b.x.floor(), b.y.floor(), b.max_x().ceil() - b.x.floor(), b.max_y().ceil() - b.y.floor())
+    Rect::new(
+        b.x.floor(),
+        b.y.floor(),
+        b.max_x().ceil() - b.x.floor(),
+        b.max_y().ceil() - b.y.floor(),
+    )
 }
 
 #[cfg(test)]
@@ -282,7 +314,9 @@ mod tests {
     #[test]
     fn even_odd_hole_is_empty() {
         let mut outer = Path::rect(Rect::new(1.0, 1.0, 8.0, 8.0));
-        outer.subpaths.extend(Path::rect(Rect::new(3.0, 3.0, 4.0, 4.0)).subpaths);
+        outer
+            .subpaths
+            .extend(Path::rect(Rect::new(3.0, 3.0, 4.0, 4.0)).subpaths);
         outer.fill_rule = FillRule::EvenOdd;
         let mut s = Surface::new(10, 10);
         fill_path(&mut s, &outer, Rgba8::WHITE, 1.0);
@@ -292,7 +326,10 @@ mod tests {
 
     #[test]
     fn linear_gradient_interpolates() {
-        let stops = [(0.0, Rgba8::new(0, 0, 0, 255)), (1.0, Rgba8::new(255, 255, 255, 255))];
+        let stops = [
+            (0.0, Rgba8::new(0, 0, 0, 255)),
+            (1.0, Rgba8::new(255, 255, 255, 255)),
+        ];
         let paint = Paint::Linear {
             from: Point::new(0.0, 0.0),
             to: Point::new(10.0, 0.0),

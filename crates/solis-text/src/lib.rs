@@ -6,8 +6,8 @@
 
 pub mod database;
 pub mod layout;
-pub mod raster;
 pub mod path_text;
+pub mod raster;
 pub mod render;
 
 pub use database::{FontDatabase, FontFace};

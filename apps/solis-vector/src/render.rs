@@ -36,7 +36,10 @@ pub fn render_document(
     if show_artboard_bg && ab.background.a > 0 {
         surf.fill(ab.background);
     }
-    let m = Affine::scale(scale, scale).then(Affine::translate(-ab.offset_x * scale, -ab.offset_y * scale));
+    let m = Affine::scale(scale, scale).then(Affine::translate(
+        -ab.offset_x * scale,
+        -ab.offset_y * scale,
+    ));
     let mut drawn = 0;
     for obj in &doc.objects {
         if !obj.visible {
@@ -46,7 +49,11 @@ pub fn render_document(
             drawn += 1;
         }
     }
-    Proof { surface: surf, objects_drawn: drawn, elapsed_ms: now_ms().saturating_sub(t0) }
+    Proof {
+        surface: surf,
+        objects_drawn: drawn,
+        elapsed_ms: now_ms().saturating_sub(t0),
+    }
 }
 
 /// Composite a single object onto `dst` using the document-to-device transform `m`.
@@ -86,7 +93,10 @@ pub fn render_object(
         let mut outline = Path::new();
         for poly in world.flatten(0.25) {
             let closed = poly.len() > 2
-                && poly.first().map(|p| p.dist(*poly.last().unwrap()) < 1e-3).unwrap_or(false);
+                && poly
+                    .first()
+                    .map(|p| p.dist(*poly.last().unwrap()) < 1e-3)
+                    .unwrap_or(false);
             let piece = solis_geom::stroke::stroke_polyline(&poly, style, closed);
             outline.subpaths.extend(piece.subpaths);
         }
@@ -122,14 +132,25 @@ fn render_text_object(
     let Some((font_data, face_index)) = solis_text::render::resolve_font(fonts, &text.style) else {
         return false;
     };
-    let layout = solis_text::layout::layout_text(font_data, face_index, &text.content, &text.style, text.max_width);
+    let layout = solis_text::layout::layout_text(
+        font_data,
+        face_index,
+        &text.content,
+        &text.style,
+        text.max_width,
+    );
     let color = obj.style.fill.average_color();
     let scale = m.determinant().abs().sqrt().max(0.001);
     let mut painted = false;
     for run in &layout.runs {
         let baseline = run.ascent;
         for g in &run.glyphs {
-            let Some(mask) = cache.get(&run.font_data, run.face_index, g.glyph_id, text.style.size * scale) else {
+            let Some(mask) = cache.get(
+                &run.font_data,
+                run.face_index,
+                g.glyph_id,
+                text.style.size * scale,
+            ) else {
                 continue;
             };
             let doc_pos = Point::new(g.x, g.y + baseline);
@@ -150,13 +171,23 @@ fn device_paint<'a>(p: &'a PaintStyle, m: Affine) -> Paint<'a> {
     match p {
         PaintStyle::None => Paint::Solid(Rgba8::TRANSPARENT),
         PaintStyle::Solid(c) => Paint::Solid(*c),
-        PaintStyle::Linear { from, to, stops } => {
-            Paint::Linear { from: m.apply(*from), to: m.apply(*to), stops: stops.as_slice() }
-        }
-        PaintStyle::Radial { center, radius, stops } => {
+        PaintStyle::Linear { from, to, stops } => Paint::Linear {
+            from: m.apply(*from),
+            to: m.apply(*to),
+            stops: stops.as_slice(),
+        },
+        PaintStyle::Radial {
+            center,
+            radius,
+            stops,
+        } => {
             let c = m.apply(*center);
             let r = *radius * m.determinant().abs().sqrt().max(0.001);
-            Paint::Radial { center: c, radius: r, stops: stops.as_slice() }
+            Paint::Radial {
+                center: c,
+                radius: r,
+                stops: stops.as_slice(),
+            }
         }
     }
 }
@@ -205,7 +236,14 @@ mod tests {
         obj.style = FillStroke::filled(Rgba8::new(255, 0, 0, 255));
         let mut dst = Surface::new(20, 20);
         let mut cache = GlyphCache::new(64);
-        assert!(render_object(&mut dst, &obj, Affine::IDENTITY, None, &mut cache, 1.0));
+        assert!(render_object(
+            &mut dst,
+            &obj,
+            Affine::IDENTITY,
+            None,
+            &mut cache,
+            1.0
+        ));
         let c = dst.get(5, 5);
         assert_eq!((c.r, c.g, c.b), (255, 0, 0));
         // Outside the square stays transparent.
@@ -231,7 +269,14 @@ mod tests {
         obj.style = FillStroke::stroked(Rgba8::BLACK, 2.0);
         let mut dst = Surface::new(20, 20);
         let mut cache = GlyphCache::new(64);
-        assert!(render_object(&mut dst, &obj, Affine::IDENTITY, None, &mut cache, 1.0));
+        assert!(render_object(
+            &mut dst,
+            &obj,
+            Affine::IDENTITY,
+            None,
+            &mut cache,
+            1.0
+        ));
         assert_eq!(dst.get(10, 10).a, 0, "interior transparent");
         assert!(dst.get(2, 10).a > 0, "edge painted");
     }
@@ -242,7 +287,14 @@ mod tests {
         obj.style = FillStroke::filled(Rgba8::WHITE);
         let mut dst = Surface::new(40, 40);
         let mut cache = GlyphCache::new(64);
-        render_object(&mut dst, &obj, Affine::scale(2.0, 2.0), None, &mut cache, 1.0);
+        render_object(
+            &mut dst,
+            &obj,
+            Affine::scale(2.0, 2.0),
+            None,
+            &mut cache,
+            1.0,
+        );
         assert_eq!(dst.get(19, 19).a, 255);
         assert_eq!(dst.get(25, 25).a, 0);
     }
@@ -254,7 +306,14 @@ mod tests {
         obj.visible = false;
         let mut dst = Surface::new(20, 20);
         let mut cache = GlyphCache::new(64);
-        assert!(!render_object(&mut dst, &obj, Affine::IDENTITY, None, &mut cache, 1.0));
+        assert!(!render_object(
+            &mut dst,
+            &obj,
+            Affine::IDENTITY,
+            None,
+            &mut cache,
+            1.0
+        ));
         assert_eq!(dst.get(5, 5).a, 0);
     }
 
@@ -280,7 +339,11 @@ mod tests {
     fn document_render_reports_object_count() {
         let mut doc = Document::new(50.0, 50.0);
         for i in 0..3 {
-            let mut o = VectorObject::new(0, "sq", Path::rect(Rect::new(i as f32 * 10.0, 0.0, 8.0, 8.0)));
+            let mut o = VectorObject::new(
+                0,
+                "sq",
+                Path::rect(Rect::new(i as f32 * 10.0, 0.0, 8.0, 8.0)),
+            );
             o.style = FillStroke::filled(Rgba8::WHITE);
             doc.insert(o, true);
         }

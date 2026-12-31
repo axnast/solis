@@ -18,7 +18,12 @@ pub fn decode_bytes(bytes: Vec<u8>, ext_hint: Option<&str>) -> Result<AudioBuffe
         hint.with_extension(ext);
     }
     let mut format = symphonia::default::get_probe()
-        .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
         .map_err(|e| SolisError::invalid(format!("audio probe failed: {e}")))?;
     let track = format
         .default_track(TrackType::Audio)
@@ -105,14 +110,17 @@ pub fn encode_wav(buf: &AudioBuffer, bits: u16) -> Result<Vec<u8>> {
             for c in 0..buf.num_channels() {
                 let v = buf.channels[c][i].clamp(-1.0, 1.0);
                 if bits == 32 {
-                    w.write_sample(v).map_err(|e| SolisError::other(format!("wav: {e}")))?;
+                    w.write_sample(v)
+                        .map_err(|e| SolisError::other(format!("wav: {e}")))?;
                 } else {
                     let q = (v * i16::MAX as f32) as i16;
-                    w.write_sample(q).map_err(|e| SolisError::other(format!("wav: {e}")))?;
+                    w.write_sample(q)
+                        .map_err(|e| SolisError::other(format!("wav: {e}")))?;
                 }
             }
         }
-        w.finalize().map_err(|e| SolisError::other(format!("wav finalize: {e}")))?;
+        w.finalize()
+            .map_err(|e| SolisError::other(format!("wav finalize: {e}")))?;
     }
     Ok(cursor.into_inner())
 }

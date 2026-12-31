@@ -68,13 +68,17 @@ pub fn make_text_object(
 pub fn rebake_text_object(obj: &mut VectorObject, fonts: Option<&FontDatabase>) {
     let Some(text) = obj.text.clone() else { return };
     if let Some(t) = &text.on_path {
-        if let Some(p) = fonts.and_then(|f| bake_on_path(f, &text.content, &text.style, t, text.start_offset)) {
+        if let Some(p) =
+            fonts.and_then(|f| bake_on_path(f, &text.content, &text.style, t, text.start_offset))
+        {
             obj.path = p;
             obj.transform = Affine::IDENTITY;
         }
         return;
     }
-    if let Some(p) = fonts.and_then(|f| bake_outlines(f, &text.content, &text.style, text.max_width)) {
+    if let Some(p) =
+        fonts.and_then(|f| bake_outlines(f, &text.content, &text.style, text.max_width))
+    {
         obj.path = p;
     }
     obj.style.fill = crate::doc::PaintStyle::Solid(text.style.color);
@@ -123,7 +127,13 @@ pub fn bake_on_path(
     start_offset: f32,
 ) -> Option<Path> {
     let (font_data, face_index) = solis_text::render::resolve_font(fonts, style)?;
-    let run = solis_text::layout::shape_line(font_data, face_index, content, style.size, style.letter_spacing)?;
+    let run = solis_text::layout::shape_line(
+        font_data,
+        face_index,
+        content,
+        style.size,
+        style.letter_spacing,
+    )?;
     let poly: Vec<Point> = path
         .flatten(0.5)
         .into_iter()
@@ -188,7 +198,12 @@ mod tests {
     }
 
     fn style() -> TextStyle {
-        TextStyle { family: "Arial".into(), size: 48.0, color: Rgba8::BLACK, ..Default::default() }
+        TextStyle {
+            family: "Arial".into(),
+            size: 48.0,
+            color: Rgba8::BLACK,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -215,7 +230,10 @@ mod tests {
             t.content = "Solis Vector".into();
         }
         rebake_text_object(&mut obj, Some(&db));
-        assert!(obj.path.subpaths.len() > before, "longer text has more contours");
+        assert!(
+            obj.path.subpaths.len() > before,
+            "longer text has more contours"
+        );
     }
 
     #[test]

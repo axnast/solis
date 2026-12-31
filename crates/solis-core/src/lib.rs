@@ -3,17 +3,17 @@
 //! Design goals: zero background threads unless explicitly requested, bounded memory,
 //! offline-only behaviour, and small compile-time footprint (no async runtime required).
 
-pub mod error;
-pub mod undo;
-pub mod jobs;
-pub mod settings;
-pub mod paths;
 pub mod autosave;
-pub mod shortcuts;
+pub mod error;
+pub mod jobs;
+pub mod paths;
 pub mod recent;
+pub mod settings;
+pub mod shortcuts;
+pub mod undo;
 pub mod units;
 
-pub use error::{SolisError, Result};
+pub use error::{Result, SolisError};
 
 /// Ecosystem version, surfaced in every application's About panel.
 pub const ECOSYSTEM_NAME: &str = "Solis";

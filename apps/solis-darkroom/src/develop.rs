@@ -30,7 +30,12 @@ pub struct Crop {
 
 impl Default for Crop {
     fn default() -> Self {
-        Self { x: 0.0, y: 0.0, w: 1.0, h: 1.0 }
+        Self {
+            x: 0.0,
+            y: 0.0,
+            w: 1.0,
+            h: 1.0,
+        }
     }
 }
 
@@ -135,7 +140,12 @@ pub fn drag_crop(start: Crop, handle: CropHandle, dx: f32, dy: f32) -> Crop {
         CropHandle::Move => {
             let nx = (c.x + dx).clamp(0.0, 1.0 - c.w);
             let ny = (c.y + dy).clamp(0.0, 1.0 - c.h);
-            return Crop { x: nx, y: ny, w: c.w, h: c.h };
+            return Crop {
+                x: nx,
+                y: ny,
+                w: c.w,
+                h: c.h,
+            };
         }
         CropHandle::Left => x0 = (x0 + dx).clamp(0.0, x1 - CROP_MIN),
         CropHandle::Right => x1 = (x1 + dx).clamp(x0 + CROP_MIN, 1.0),
@@ -158,7 +168,12 @@ pub fn drag_crop(start: Crop, handle: CropHandle, dx: f32, dy: f32) -> Crop {
             y1 = (y1 + dy).clamp(y0 + CROP_MIN, 1.0);
         }
     }
-    Crop { x: x0, y: y0, w: (x1 - x0).max(CROP_MIN), h: (y1 - y0).max(CROP_MIN) }
+    Crop {
+        x: x0,
+        y: y0,
+        w: (x1 - x0).max(CROP_MIN),
+        h: (y1 - y0).max(CROP_MIN),
+    }
 }
 
 /// Aspect-ratio presets offered in crop mode (`None` = free).
@@ -184,7 +199,12 @@ pub fn crop_for_aspect(img_w: u32, img_h: u32, aspect: f32) -> Crop {
         // Height-limited: full height, narrower width.
         ((aspect / img_aspect).clamp(CROP_MIN, 1.0), 1.0)
     };
-    Crop { x: (1.0 - w) * 0.5, y: (1.0 - h) * 0.5, w, h }
+    Crop {
+        x: (1.0 - w) * 0.5,
+        y: (1.0 - h) * 0.5,
+        w,
+        h,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -204,7 +224,13 @@ pub struct SplitToning {
 
 impl Default for SplitToning {
     fn default() -> Self {
-        Self { shadow_hue: 220.0, shadow_saturation: 0.0, highlight_hue: 45.0, highlight_saturation: 0.0, balance: 0.0 }
+        Self {
+            shadow_hue: 220.0,
+            shadow_saturation: 0.0,
+            highlight_hue: 45.0,
+            highlight_saturation: 0.0,
+            balance: 0.0,
+        }
     }
 }
 
@@ -245,7 +271,9 @@ pub struct Hsl {
 
 /// Hue centres (degrees) for the eight bands.
 pub const HSL_CENTERS: [f32; 8] = [0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 285.0, 320.0];
-pub const HSL_NAMES: [&str; 8] = ["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta"];
+pub const HSL_NAMES: [&str; 8] = [
+    "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta",
+];
 
 impl Hsl {
     pub fn bands(&self) -> [&HslBand; 8] {
@@ -294,7 +322,12 @@ pub struct Sharpening {
 
 impl Default for Sharpening {
     fn default() -> Self {
-        Self { amount: 0.0, radius: 1.0, detail: 25.0, masking: 0.0 }
+        Self {
+            amount: 0.0,
+            radius: 1.0,
+            detail: 25.0,
+            masking: 0.0,
+        }
     }
 }
 
@@ -420,7 +453,10 @@ impl DevelopSettings {
         }
         let a = self.tone_curve[0];
         let b = self.tone_curve[1];
-        (a[0] - 0.0).abs() < 1e-3 && (a[1] - 0.0).abs() < 1e-3 && (b[0] - 1.0).abs() < 1e-3 && (b[1] - 1.0).abs() < 1e-3
+        (a[0] - 0.0).abs() < 1e-3
+            && (a[1] - 0.0).abs() < 1e-3
+            && (b[0] - 1.0).abs() < 1e-3
+            && (b[1] - 1.0).abs() < 1e-3
     }
 
     /// Reset everything (used by the "Reset" button).
@@ -519,7 +555,7 @@ impl DevelopSettings {
         if w.abs() < 1e-4 && b.abs() < 1e-4 {
             return;
         }
-        for px in s.data.chunks_exact_mut(4) {
+        for px in s.data.as_chunks_mut::<4>().0 {
             for c in 0..3 {
                 let v = px[c] as f32 / 255.0;
                 let mut out = v;
@@ -541,7 +577,11 @@ impl DevelopSettings {
         if self.is_linear_curve() || self.tone_curve.len() < 2 {
             return;
         }
-        let pts: Vec<(f32, f32)> = self.tone_curve.iter().map(|p| (p[0].clamp(0.0, 1.0), p[1].clamp(0.0, 1.0))).collect();
+        let pts: Vec<(f32, f32)> = self
+            .tone_curve
+            .iter()
+            .map(|p| (p[0].clamp(0.0, 1.0), p[1].clamp(0.0, 1.0)))
+            .collect();
         let lut = curve_lut(&pts);
         apply_curve_lut(s, &lut);
     }
@@ -557,7 +597,7 @@ impl DevelopSettings {
         let ss = (st.shadow_saturation / 100.0).clamp(0.0, 1.0) * 0.5;
         let hs = (st.highlight_saturation / 100.0).clamp(0.0, 1.0) * 0.5;
         let pivot = (0.5 + st.balance / 400.0).clamp(0.05, 0.95);
-        for px in s.data.chunks_exact_mut(4) {
+        for px in s.data.as_chunks_mut::<4>().0 {
             let r = px[0] as f32 / 255.0;
             let g = px[1] as f32 / 255.0;
             let b = px[2] as f32 / 255.0;
@@ -581,8 +621,12 @@ impl DevelopSettings {
             return;
         }
         let bands = self.hsl.bands();
-        for px in s.data.chunks_exact_mut(4) {
-            let mut hsv = rgb_to_hsv(px[0] as f32 / 255.0, px[1] as f32 / 255.0, px[2] as f32 / 255.0);
+        for px in s.data.as_chunks_mut::<4>().0 {
+            let mut hsv = rgb_to_hsv(
+                px[0] as f32 / 255.0,
+                px[1] as f32 / 255.0,
+                px[2] as f32 / 255.0,
+            );
             if hsv.1 < 1e-4 {
                 continue; // achromatic pixels have no hue to target
             }
@@ -702,7 +746,16 @@ mod tests {
         let mut s = Surface::new(w, h);
         for y in 0..h {
             for x in 0..w {
-                s.set(x, y, Rgba8::new((x * 255 / w.max(1)) as u8, (y * 255 / h.max(1)) as u8, 120, 255));
+                s.set(
+                    x,
+                    y,
+                    Rgba8::new(
+                        (x * 255 / w.max(1)) as u8,
+                        (y * 255 / h.max(1)) as u8,
+                        120,
+                        255,
+                    ),
+                );
             }
         }
         s
@@ -715,7 +768,10 @@ mod tests {
         assert!(d.to_adjustments().is_identity());
         let src = gradient(8, 6);
         let out = d.apply(&src);
-        assert_eq!(out.data, src.data, "identity settings must not change pixels");
+        assert_eq!(
+            out.data, src.data,
+            "identity settings must not change pixels"
+        );
         assert_eq!((out.width, out.height), (8, 6));
     }
 
@@ -741,13 +797,24 @@ mod tests {
     #[test]
     fn exposure_and_saturation_have_expected_effect() {
         let src = Surface::filled(4, 4, Rgba8::new(100, 100, 100, 255));
-        let bright = DevelopSettings { exposure: 1.0, ..Default::default() }.apply(&src);
+        let bright = DevelopSettings {
+            exposure: 1.0,
+            ..Default::default()
+        }
+        .apply(&src);
         assert!(bright.get(1, 1).r > 130, "exposure +1 EV must brighten");
 
         let colorful = Surface::filled(4, 4, Rgba8::new(200, 60, 60, 255));
-        let grey = DevelopSettings { saturation: -100.0, ..Default::default() }.apply(&colorful);
+        let grey = DevelopSettings {
+            saturation: -100.0,
+            ..Default::default()
+        }
+        .apply(&colorful);
         let c = grey.get(0, 0);
-        assert!((c.r as i32 - c.g as i32).abs() < 4, "saturation -100 must be grey: {c:?}");
+        assert!(
+            (c.r as i32 - c.g as i32).abs() < 4,
+            "saturation -100 must be grey: {c:?}"
+        );
     }
 
     #[test]
@@ -759,7 +826,11 @@ mod tests {
         };
         assert!(!d.is_identity());
         let out = d.apply(&src);
-        assert!(out.get(0, 0).r < 110, "curve must pull 50% grey down, got {:?}", out.get(0, 0));
+        assert!(
+            out.get(0, 0).r < 110,
+            "curve must pull 50% grey down, got {:?}",
+            out.get(0, 0)
+        );
     }
 
     #[test]
@@ -775,7 +846,11 @@ mod tests {
     fn split_toning_tints_shadows_blue() {
         let src = Surface::filled(4, 4, Rgba8::new(20, 20, 20, 255));
         let d = DevelopSettings {
-            split_toning: SplitToning { shadow_hue: 220.0, shadow_saturation: 80.0, ..Default::default() },
+            split_toning: SplitToning {
+                shadow_hue: 220.0,
+                shadow_saturation: 80.0,
+                ..Default::default()
+            },
             ..Default::default()
         };
         let out = d.apply(&src);
@@ -791,13 +866,22 @@ mod tests {
         let mut d = DevelopSettings::default();
         d.hsl.red.luminance = -80.0;
         let out = d.apply(&s);
-        assert!(out.get(0, 0).r < 220, "red pixel must darken, got {:?}", out.get(0, 0));
+        assert!(
+            out.get(0, 0).r < 220,
+            "red pixel must darken, got {:?}",
+            out.get(0, 0)
+        );
         assert_eq!(out.get(1, 0), s.get(1, 0), "blue pixel must be untouched");
     }
 
     #[test]
     fn crop_pixel_rect_and_output_size() {
-        let c = Crop { x: 0.5, y: 0.5, w: 0.5, h: 0.5 };
+        let c = Crop {
+            x: 0.5,
+            y: 0.5,
+            w: 0.5,
+            h: 0.5,
+        };
         let r = c.pixel_rect(100, 80);
         assert_eq!((r.x, r.y, r.w, r.h), (50.0, 40.0, 50.0, 40.0));
         assert_eq!(c.output_size(100, 80), (50, 40));
@@ -808,7 +892,12 @@ mod tests {
 
     #[test]
     fn crop_clamps_out_of_range_input() {
-        let c = Crop { x: 0.9, y: -3.0, w: 5.0, h: f32::NAN };
+        let c = Crop {
+            x: 0.9,
+            y: -3.0,
+            w: 5.0,
+            h: f32::NAN,
+        };
         let c = c.clamped();
         assert!((c.x + c.w) <= 1.0 + 1e-5);
         assert!(c.y >= 0.0);
@@ -825,7 +914,15 @@ mod tests {
                 s.set(x, y, Rgba8::new((x * 10) as u8, (y * 10) as u8, 0, 255));
             }
         }
-        let d = DevelopSettings { crop: Crop { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }, ..Default::default() };
+        let d = DevelopSettings {
+            crop: Crop {
+                x: 0.5,
+                y: 0.5,
+                w: 0.5,
+                h: 0.5,
+            },
+            ..Default::default()
+        };
         let out = d.apply(&s);
         assert_eq!((out.width, out.height), (2, 2));
         assert_eq!(out.get(0, 0), s.get(2, 2));
@@ -835,7 +932,16 @@ mod tests {
     #[test]
     fn zero_straighten_matches_plain_crop() {
         let src = gradient(20, 10);
-        let d = DevelopSettings { crop: Crop { x: 0.1, y: 0.2, w: 0.5, h: 0.6 }, straighten: 0.0, ..Default::default() };
+        let d = DevelopSettings {
+            crop: Crop {
+                x: 0.1,
+                y: 0.2,
+                w: 0.5,
+                h: 0.6,
+            },
+            straighten: 0.0,
+            ..Default::default()
+        };
         let out = d.crop_and_straighten(&src);
         let direct = src.crop(d.crop.pixel_rect(src.width, src.height));
         assert_eq!(out.data, direct.data);
@@ -844,18 +950,34 @@ mod tests {
     #[test]
     fn straighten_keeps_output_size_and_changes_pixels() {
         let src = gradient(40, 30);
-        let d = DevelopSettings { crop: Crop { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }, straighten: 5.0, ..Default::default() };
+        let d = DevelopSettings {
+            crop: Crop {
+                x: 0.1,
+                y: 0.1,
+                w: 0.8,
+                h: 0.8,
+            },
+            straighten: 5.0,
+            ..Default::default()
+        };
         let out = d.crop_and_straighten(&src);
         assert_eq!(out.width as usize, 32);
         assert_eq!(out.height as usize, 24);
-        let plain = DevelopSettings { crop: d.crop, ..Default::default() }.crop_and_straighten(&src);
+        let plain = DevelopSettings {
+            crop: d.crop,
+            ..Default::default()
+        }
+        .crop_and_straighten(&src);
         assert_ne!(out.data, plain.data, "straighten must change the sampling");
     }
 
     #[test]
     fn black_and_white_settings_desaturate() {
         let src = Surface::filled(2, 2, Rgba8::new(180, 40, 90, 255));
-        let d = DevelopSettings { saturation: -100.0, ..Default::default() };
+        let d = DevelopSettings {
+            saturation: -100.0,
+            ..Default::default()
+        };
         let out = d.apply(&src);
         let c = out.get(0, 0);
         assert!((c.r as i32 - c.b as i32).abs() < 4);
@@ -876,13 +998,21 @@ mod tests {
         for (r, g, b) in [(1.0f32, 0.0f32, 0.0f32), (0.2, 0.5, 0.9), (0.5, 0.5, 0.5)] {
             let hsv = rgb_to_hsv(r, g, b);
             let (r2, g2, b2) = hsv_to_rgb(hsv);
-            assert!((r - r2).abs() < 1e-3 && (g - g2).abs() < 1e-3 && (b - b2).abs() < 1e-3, "{r},{g},{b} -> {hsv:?}");
+            assert!(
+                (r - r2).abs() < 1e-3 && (g - g2).abs() < 1e-3 && (b - b2).abs() < 1e-3,
+                "{r},{g},{b} -> {hsv:?}"
+            );
         }
     }
 
     #[test]
     fn crop_handle_hit_testing() {
-        let c = Crop { x: 0.2, y: 0.2, w: 0.6, h: 0.6 };
+        let c = Crop {
+            x: 0.2,
+            y: 0.2,
+            w: 0.6,
+            h: 0.6,
+        };
         assert_eq!(c.handle_at(0.2, 0.2, 0.01), CropHandle::TopLeft);
         assert_eq!(c.handle_at(0.5, 0.5, 0.01), CropHandle::Move);
         assert_eq!(c.handle_at(0.05, 0.05, 0.01), CropHandle::None);
@@ -891,7 +1021,12 @@ mod tests {
 
     #[test]
     fn drag_crop_moves_and_resizes_within_bounds() {
-        let start = Crop { x: 0.2, y: 0.2, w: 0.5, h: 0.5 };
+        let start = Crop {
+            x: 0.2,
+            y: 0.2,
+            w: 0.5,
+            h: 0.5,
+        };
         // Move is clamped so the rectangle never leaves the image.
         let moved = drag_crop(start, CropHandle::Move, 0.9, -0.9);
         assert!((moved.x - 0.5).abs() < 1e-5);

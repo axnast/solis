@@ -12,17 +12,33 @@ pub enum TrackKind {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum MediaRef {
-    File { path: String, proxy: Option<String> },
-    SolidColor { r: u8, g: u8, b: u8, a: u8 },
+    File {
+        path: String,
+        proxy: Option<String>,
+    },
+    SolidColor {
+        r: u8,
+        g: u8,
+        b: u8,
+        a: u8,
+    },
     /// Procedural generator (color bars, countdown, gradient, checkerboard).
-    Generator { kind: String, seed: u32 },
+    Generator {
+        kind: String,
+        seed: u32,
+    },
     /// Nested sequence by id.
-    Sequence { id: u64 },
+    Sequence {
+        id: u64,
+    },
 }
 
 impl MediaRef {
     pub fn file(path: &str) -> Self {
-        MediaRef::File { path: path.to_string(), proxy: None }
+        MediaRef::File {
+            path: path.to_string(),
+            proxy: None,
+        }
     }
 }
 
@@ -75,7 +91,13 @@ pub struct Keyframe {
 }
 
 impl Clip {
-    pub fn new(id: u64, name: impl Into<String>, media: MediaRef, start: f64, duration: f64) -> Self {
+    pub fn new(
+        id: u64,
+        name: impl Into<String>,
+        media: MediaRef,
+        start: f64,
+        duration: f64,
+    ) -> Self {
         Self {
             id,
             name: name.into(),

@@ -56,10 +56,15 @@ impl PluginInstance {
             .set_max_stack_height(4 * 1024 * 1024)
             .consume_fuel(true);
         let engine = Engine::new(&config);
-        let module = Module::new(&engine, wasm_bytes)
-            .map_err(|e| PluginError::Load(format!("{e}")))?;
+        let module =
+            Module::new(&engine, wasm_bytes).map_err(|e| PluginError::Load(format!("{e}")))?;
         let limits = SandboxLimits::from(&manifest);
-        Ok(Self { engine, module, manifest, limits })
+        Ok(Self {
+            engine,
+            module,
+            manifest,
+            limits,
+        })
     }
 
     pub fn load_from_dir(dir: &Path) -> Result<Self, PluginError> {
@@ -93,10 +98,7 @@ impl PluginInstance {
             .tables(4)
             .memories(2)
             .build();
-        let mut store = Store::new(
-            &self.engine,
-            HostState { limits },
-        );
+        let mut store = Store::new(&self.engine, HostState { limits });
         store.limiter(|s| &mut s.limits);
         store
             .set_fuel(self.limits.fuel)
@@ -116,7 +118,10 @@ impl PluginInstance {
             .map_err(|_| PluginError::MissingExport("solis_alloc".into()))?;
 
         let filter = instance
-            .get_typed_func::<(i32, i32, i32, i32, i32, i32), i32>(&store, &self.manifest.filter_export)
+            .get_typed_func::<(i32, i32, i32, i32, i32, i32), i32>(
+                &store,
+                &self.manifest.filter_export,
+            )
             .map_err(|_| PluginError::MissingExport(self.manifest.filter_export.clone()))?;
 
         let pixels = surface.data.clone();
@@ -127,7 +132,9 @@ impl PluginInstance {
             .call(&mut store, total as i32)
             .map_err(|e| classify_wasmi(e, self.limits))?;
         if ptr <= 0 {
-            return Err(PluginError::Sandbox("solis_alloc returned a null pointer".into()));
+            return Err(PluginError::Sandbox(
+                "solis_alloc returned a null pointer".into(),
+            ));
         }
         let ptr = ptr as usize;
         let end = ptr
@@ -151,11 +158,20 @@ impl PluginInstance {
         let rc = filter
             .call(
                 &mut store,
-                (ptr as i32, len, surface.width as i32, surface.height as i32, params_ptr, params_len),
+                (
+                    ptr as i32,
+                    len,
+                    surface.width as i32,
+                    surface.height as i32,
+                    params_ptr,
+                    params_len,
+                ),
             )
             .map_err(|e| classify_wasmi(e, self.limits))?;
         if rc != 0 {
-            return Err(PluginError::Sandbox(format!("plugin returned error code {rc}")));
+            return Err(PluginError::Sandbox(format!(
+                "plugin returned error code {rc}"
+            )));
         }
 
         let out = memory.data(&store)[ptr..ptr + pixels.len()].to_vec();
@@ -183,7 +199,8 @@ impl PluginInstance {
         let f = instance
             .get_typed_func::<f32, f32>(&store, func)
             .map_err(|_| PluginError::MissingExport(func.into()))?;
-        f.call(&mut store, arg).map_err(|e| classify_wasmi(e, self.limits))
+        f.call(&mut store, arg)
+            .map_err(|e| classify_wasmi(e, self.limits))
     }
 }
 
@@ -206,7 +223,11 @@ pub fn run_filter(dir: &Path, surface: &Surface, params: &[f32]) -> Result<Surfa
 }
 
 /// Apply several plugins in order (an effect chain).
-pub fn run_filter_chain(dir: &Path, surface: &Surface, plugins: &[(String, Vec<f32>)]) -> Result<Surface, PluginError> {
+pub fn run_filter_chain(
+    dir: &Path,
+    surface: &Surface,
+    plugins: &[(String, Vec<f32>)],
+) -> Result<Surface, PluginError> {
     let mut current = surface.clone();
     for (name, params) in plugins {
         let p = PluginInstance::load_from_dir(&dir.join(name))?;

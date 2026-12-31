@@ -212,7 +212,11 @@ pub fn composite(mode: BlendMode, backdrop: [f32; 4], source: [f32; 4], opacity:
         out[3] = oa;
         return out;
     }
-    let blended = blend_rgb(mode, [backdrop[0], backdrop[1], backdrop[2]], [source[0], source[1], source[2]]);
+    let blended = blend_rgb(
+        mode,
+        [backdrop[0], backdrop[1], backdrop[2]],
+        [source[0], source[1], source[2]],
+    );
     let oa = sa + ba * (1.0 - sa);
     if oa <= 1e-6 {
         return [0.0, 0.0, 0.0, 0.0];
@@ -237,7 +241,12 @@ mod tests {
     }
     #[test]
     fn opaque_normal_replace() {
-        let out = composite(BlendMode::Normal, [1.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0], 1.0);
+        let out = composite(
+            BlendMode::Normal,
+            [1.0, 0.0, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 1.0],
+            1.0,
+        );
         assert!((out[2] - 1.0).abs() < 1e-6 && out[3] == 1.0);
     }
     #[test]

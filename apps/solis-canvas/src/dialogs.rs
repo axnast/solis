@@ -25,14 +25,17 @@ impl CanvasApp {
         }
         if self.show_limitations {
             let mut open = true;
-            egui::Window::new("Known limitations of this build").open(&mut open).default_size([520.0, 380.0]).show(ctx, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    for line in LIMITATIONS {
-                        ui.label(format!("• {line}"));
-                        ui.add_space(2.0);
-                    }
+            egui::Window::new("Known limitations of this build")
+                .open(&mut open)
+                .default_size([520.0, 380.0])
+                .show(ctx, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        for line in LIMITATIONS {
+                            ui.label(format!("• {line}"));
+                            ui.add_space(2.0);
+                        }
+                    });
                 });
-            });
             self.show_limitations = open;
         }
     }
@@ -40,38 +43,61 @@ impl CanvasApp {
     fn dialog_new(&mut self, ctx: &egui::Context) {
         let mut open = true;
         let mut create = false;
-        egui::Window::new("New document").open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
-            ui.label("Preset");
-            ui.horizontal_wrapped(|ui| {
-                for (name, w, h) in PRESETS {
-                    if ui.button(format!("{name}  {w}×{h}")).clicked() {
-                        self.new_w = w;
-                        self.new_h = h;
+        egui::Window::new("New document")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label("Preset");
+                ui.horizontal_wrapped(|ui| {
+                    for (name, w, h) in PRESETS {
+                        if ui.button(format!("{name}  {w}×{h}")).clicked() {
+                            self.new_w = w;
+                            self.new_h = h;
+                        }
                     }
+                });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label("Width");
+                    ui.add(
+                        egui::DragValue::new(&mut self.new_w)
+                            .range(1..=16384)
+                            .speed(1.0)
+                            .suffix(" px"),
+                    );
+                    ui.label("Height");
+                    ui.add(
+                        egui::DragValue::new(&mut self.new_h)
+                            .range(1..=16384)
+                            .speed(1.0)
+                            .suffix(" px"),
+                    );
+                });
+                let megapixels = (self.new_w as f64 * self.new_h as f64 / 1_000_000.0) as f32;
+                ui.label(
+                    RichText::new(format!(
+                        "{megapixels:.1} MP · ~{:.1} MB in memory",
+                        megapixels * 4.0
+                    ))
+                    .weak(),
+                );
+                if self.new_w as u64 * self.new_h as u64 > 100_000_000 {
+                    widgets::unavailable_notice(
+                        ui,
+                        "Documents above 100 MP are limited by available RAM",
+                    );
                 }
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("Create").clicked() {
+                        create = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.dialog = Dialog::None;
+                    }
+                });
             });
-            ui.separator();
-            ui.horizontal(|ui| {
-                ui.label("Width");
-                ui.add(egui::DragValue::new(&mut self.new_w).range(1..=16384).speed(1.0).suffix(" px"));
-                ui.label("Height");
-                ui.add(egui::DragValue::new(&mut self.new_h).range(1..=16384).speed(1.0).suffix(" px"));
-            });
-            let megapixels = (self.new_w as f64 * self.new_h as f64 / 1_000_000.0) as f32;
-            ui.label(RichText::new(format!("{megapixels:.1} MP · ~{:.1} MB in memory", megapixels * 4.0)).weak());
-            if self.new_w as u64 * self.new_h as u64 > 100_000_000 {
-                widgets::unavailable_notice(ui, "Documents above 100 MP are limited by available RAM");
-            }
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("Create").clicked() {
-                    create = true;
-                }
-                if ui.button("Cancel").clicked() {
-                    self.dialog = Dialog::None;
-                }
-            });
-        });
         if create {
             self.new_document(self.new_w, self.new_h);
             self.dialog = Dialog::None;
@@ -84,54 +110,86 @@ impl CanvasApp {
         let title = if resize { "Image size" } else { "Canvas size" };
         let mut open = true;
         let mut apply = false;
-        egui::Window::new(title).open(&mut open).collapsible(false).resizable(false).show(ctx, |ui| {
-            let (ow, oh) = (self.host.doc.width, self.host.doc.height);
-            ui.label(format!("Current: {ow} × {oh} px"));
-            ui.horizontal(|ui| {
-                ui.label("Width");
-                ui.add(egui::DragValue::new(&mut self.resize_w).range(1..=16384).speed(1.0).suffix(" px"));
-                ui.label("Height");
-                ui.add(egui::DragValue::new(&mut self.resize_h).range(1..=16384).speed(1.0).suffix(" px"));
+        egui::Window::new(title)
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                let (ow, oh) = (self.host.doc.width, self.host.doc.height);
+                ui.label(format!("Current: {ow} × {oh} px"));
+                ui.horizontal(|ui| {
+                    ui.label("Width");
+                    ui.add(
+                        egui::DragValue::new(&mut self.resize_w)
+                            .range(1..=16384)
+                            .speed(1.0)
+                            .suffix(" px"),
+                    );
+                    ui.label("Height");
+                    ui.add(
+                        egui::DragValue::new(&mut self.resize_h)
+                            .range(1..=16384)
+                            .speed(1.0)
+                            .suffix(" px"),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    if ui.small_button("Match original aspect").clicked() {
+                        let ratio = oh as f32 / ow.max(1) as f32;
+                        self.resize_h = ((self.resize_w as f32 * ratio).round() as u32).max(1);
+                    }
+                    if ui.small_button("50%").clicked() {
+                        self.resize_w = (ow / 2).max(1);
+                        self.resize_h = (oh / 2).max(1);
+                    }
+                    if ui.small_button("200%").clicked() {
+                        self.resize_w = ow * 2;
+                        self.resize_h = oh * 2;
+                    }
+                });
+                if resize {
+                    ui.label(
+                        RichText::new(
+                            "Resizing resamples all pixel layers with bicubic interpolation.",
+                        )
+                        .weak(),
+                    );
+                } else {
+                    ui.label(
+                        RichText::new(
+                            "Canvas size pads or crops without scaling; content stays centred.",
+                        )
+                        .weak(),
+                    );
+                }
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("Apply").clicked() {
+                        apply = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.dialog = Dialog::None;
+                    }
+                });
             });
-            ui.horizontal(|ui| {
-                if ui.small_button("Match original aspect").clicked() {
-                    let ratio = oh as f32 / ow.max(1) as f32;
-                    self.resize_h = ((self.resize_w as f32 * ratio).round() as u32).max(1);
-                }
-                if ui.small_button("50%").clicked() {
-                    self.resize_w = (ow / 2).max(1);
-                    self.resize_h = (oh / 2).max(1);
-                }
-                if ui.small_button("200%").clicked() {
-                    self.resize_w = ow * 2;
-                    self.resize_h = oh * 2;
-                }
-            });
-            if resize {
-                ui.label(RichText::new("Resizing resamples all pixel layers with bicubic interpolation.").weak());
-            } else {
-                ui.label(RichText::new("Canvas size pads or crops without scaling; content stays centred.").weak());
-            }
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("Apply").clicked() {
-                    apply = true;
-                }
-                if ui.button("Cancel").clicked() {
-                    self.dialog = Dialog::None;
-                }
-            });
-        });
         if apply {
             if resize {
                 self.checkpoint("Image Size");
-                if crate::ops::resize_document(&mut self.host.doc, self.resize_w, self.resize_h, solis_image::ops::Resample::Bicubic) {
+                if crate::ops::resize_document(
+                    &mut self.host.doc,
+                    self.resize_w,
+                    self.resize_h,
+                    solis_image::ops::Resample::Bicubic,
+                ) {
                     self.after_edit(&format!("Resized to {}×{}", self.resize_w, self.resize_h));
                 }
             } else {
                 self.checkpoint("Canvas Size");
                 if crate::ops::canvas_size(&mut self.host.doc, self.resize_w, self.resize_h) {
-                    self.after_edit(&format!("Canvas resized to {}×{}", self.resize_w, self.resize_h));
+                    self.after_edit(&format!(
+                        "Canvas resized to {}×{}",
+                        self.resize_w, self.resize_h
+                    ));
                 }
             }
             self.dialog = Dialog::None;
@@ -143,45 +201,59 @@ impl CanvasApp {
     fn dialog_filter_gallery(&mut self, ctx: &egui::Context) {
         let mut open = true;
         let mut apply = false;
-        egui::Window::new("Filter Gallery").open(&mut open).collapsible(false).default_size([620.0, 460.0]).show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(RichText::new("Filters").strong());
-                    egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                        for k in FilterKind::ALL {
-                            if ui.selectable_label(self.filter_kind == k, k.name()).clicked() {
-                                self.filter_kind = k;
-                                self.filter_amount = k.default_amount();
+        egui::Window::new("Filter Gallery")
+            .open(&mut open)
+            .collapsible(false)
+            .default_size([620.0, 460.0])
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("Filters").strong());
+                        egui::ScrollArea::vertical()
+                            .max_height(300.0)
+                            .show(ui, |ui| {
+                                for k in FilterKind::ALL {
+                                    if ui
+                                        .selectable_label(self.filter_kind == k, k.name())
+                                        .clicked()
+                                    {
+                                        self.filter_kind = k;
+                                        self.filter_amount = k.default_amount();
+                                    }
+                                }
+                            });
+                    });
+                    ui.separator();
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("Presets").strong());
+                        for p in filter_presets() {
+                            if ui.button(p.name).clicked() {
+                                self.filter_kind = p.kind;
+                                self.filter_amount = p.amount;
                             }
                         }
                     });
                 });
                 ui.separator();
-                ui.vertical(|ui| {
-                    ui.label(RichText::new("Presets").strong());
-                    for p in filter_presets() {
-                        if ui.button(p.name).clicked() {
-                            self.filter_kind = p.kind;
-                            self.filter_amount = p.amount;
-                        }
+                let (min, max) = self.filter_kind.amount_range();
+                ui.label(RichText::new(self.filter_kind.name()).heading());
+                widgets::labeled_slider(ui, "Amount", &mut self.filter_amount, min..=max, 2, "");
+                ui.label(
+                    RichText::new(
+                        "The filter is applied to the active layer, clipped to the selection.",
+                    )
+                    .weak(),
+                );
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("Apply").clicked() {
+                        apply = true;
+                    }
+                    if ui.button("Close").clicked() {
+                        self.dialog = Dialog::None;
                     }
                 });
             });
-            ui.separator();
-            let (min, max) = self.filter_kind.amount_range();
-            ui.label(RichText::new(self.filter_kind.name()).heading());
-            widgets::labeled_slider(ui, "Amount", &mut self.filter_amount, min..=max, 2, "");
-            ui.label(RichText::new("The filter is applied to the active layer, clipped to the selection.").weak());
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("Apply").clicked() {
-                    apply = true;
-                }
-                if ui.button("Close").clicked() {
-                    self.dialog = Dialog::None;
-                }
-            });
-        });
         if apply {
             self.apply_filter(self.filter_kind, self.filter_amount);
         } else if !open {
@@ -192,23 +264,29 @@ impl CanvasApp {
     fn dialog_adjustment(&mut self, ctx: &egui::Context) {
         let mut open = true;
         let mut apply = false;
-        egui::Window::new("Adjustment").open(&mut open).collapsible(false).default_size([520.0, 520.0]).show(ctx, |ui| {
-            ui.label("Edit the active adjustment layer. Changes are previewed live.");
-            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-                if crate::panels::adjustment_controls(ui, &mut self.adjust_target) {
-                    // live preview handled below
-                }
+        egui::Window::new("Adjustment")
+            .open(&mut open)
+            .collapsible(false)
+            .default_size([520.0, 520.0])
+            .show(ctx, |ui| {
+                ui.label("Edit the active adjustment layer. Changes are previewed live.");
+                egui::ScrollArea::vertical()
+                    .max_height(420.0)
+                    .show(ui, |ui| {
+                        if crate::panels::adjustment_controls(ui, &mut self.adjust_target) {
+                            // live preview handled below
+                        }
+                    });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("Apply").clicked() {
+                        apply = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.dialog = Dialog::None;
+                    }
+                });
             });
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("Apply").clicked() {
-                    apply = true;
-                }
-                if ui.button("Cancel").clicked() {
-                    self.dialog = Dialog::None;
-                }
-            });
-        });
         if apply {
             self.checkpoint("Edit Adjustment");
             if let Some(l) = self.host.doc.layers.get_mut(self.host.doc.active_layer) {
@@ -216,7 +294,8 @@ impl CanvasApp {
                     **a = self.adjust_target;
                     self.after_edit("Adjustment updated");
                 } else {
-                    self.state.notify("Active layer is not an adjustment layer", false);
+                    self.state
+                        .notify("Active layer is not an adjustment layer", false);
                 }
             }
             self.dialog = Dialog::None;
@@ -249,19 +328,32 @@ impl CanvasApp {
             });
         });
         if import {
-            match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| solis_image::raw::decode_raw(&b).map_err(|e| e.to_string())) {
+            match std::fs::read(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|b| solis_image::raw::decode_raw(&b).map_err(|e| e.to_string()))
+            {
                 Ok(raw) => {
-                    let surf = raw.develop(self.develop_exposure, self.develop_temp, self.develop_tint);
+                    let surf =
+                        raw.develop(self.develop_exposure, self.develop_temp, self.develop_tint);
                     self.checkpoint("Develop RAW");
                     self.host.doc = crate::doc::Document::new(surf.width, surf.height);
                     self.host.doc.layers.clear();
                     let id = self.host.doc.alloc_id();
-                    let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "RAW".into());
-                    self.host.doc.layers.push(crate::doc::Layer::raster(id, &name, surf));
+                    let name = path
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_else(|| "RAW".into());
+                    self.host
+                        .doc
+                        .layers
+                        .push(crate::doc::Layer::raster(id, &name, surf));
                     self.resize_w = self.host.doc.width;
                     self.resize_h = self.host.doc.height;
                     self.state.fit_pending = true;
-                    self.after_edit(&format!("Developed {name} ({} · ISO {})", raw.camera, raw.iso));
+                    self.after_edit(&format!(
+                        "Developed {name} ({} · ISO {})",
+                        raw.camera, raw.iso
+                    ));
                 }
                 Err(e) => self.state.notify(format!("RAW decode failed: {e}"), false),
             }
@@ -274,47 +366,69 @@ impl CanvasApp {
     fn dialog_export(&mut self, ctx: &egui::Context) {
         let mut open = true;
         let mut go = false;
-        egui::Window::new("Export image").open(&mut open).collapsible(false).resizable(false).default_size([460.0, 300.0]).show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.label("File");
-                ui.add(egui::TextEdit::singleline(&mut self.export_path).desired_width(280.0));
-                if ui.button("Browse…").clicked() {
-                    if let Some(p) = solis_ui::project::pick_save("Export image", &self.export_path, &[("Image", &["png", "jpg", "tiff", "webp"])]) {
-                        self.export_path = p.to_string_lossy().to_string();
+        egui::Window::new("Export image")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .default_size([460.0, 300.0])
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("File");
+                    ui.add(egui::TextEdit::singleline(&mut self.export_path).desired_width(280.0));
+                    if ui.button("Browse…").clicked() {
+                        if let Some(p) = solis_ui::project::pick_save(
+                            "Export image",
+                            &self.export_path,
+                            &[("Image", &["png", "jpg", "tiff", "webp"])],
+                        ) {
+                            self.export_path = p.to_string_lossy().to_string();
+                        }
                     }
-                }
-            });
-            ui.horizontal(|ui| {
-                ui.label("Format");
-                for (label, f) in [("PNG", Format::Png), ("JPEG", Format::Jpeg), ("TIFF", Format::Tiff), ("WebP", Format::WebP)] {
-                    if ui.selectable_label(self.export_format == f, label).clicked() {
-                        self.export_format = f;
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Format");
+                    for (label, f) in [
+                        ("PNG", Format::Png),
+                        ("JPEG", Format::Jpeg),
+                        ("TIFF", Format::Tiff),
+                        ("WebP", Format::WebP),
+                    ] {
+                        if ui
+                            .selectable_label(self.export_format == f, label)
+                            .clicked()
+                        {
+                            self.export_format = f;
+                        }
                     }
+                });
+                if matches!(self.export_format, Format::Jpeg | Format::WebP) {
+                    ui.label("Quality");
+                    ui.add(egui::Slider::new(&mut self.export_quality, 10..=100));
                 }
-            });
-            if matches!(self.export_format, Format::Jpeg | Format::WebP) {
-                ui.label("Quality");
-                ui.add(egui::Slider::new(&mut self.export_quality, 10..=100));
-            }
-            ui.horizontal(|ui| {
-                ui.label("Scale");
-                for (label, s) in [("100%", 1.0f32), ("50%", 0.5), ("25%", 0.25)] {
-                    if ui.selectable_label((self.export_scale - s).abs() < 1e-3, label).clicked() {
-                        self.export_scale = s;
+                ui.horizontal(|ui| {
+                    ui.label("Scale");
+                    for (label, s) in [("100%", 1.0f32), ("50%", 0.5), ("25%", 0.25)] {
+                        if ui
+                            .selectable_label((self.export_scale - s).abs() < 1e-3, label)
+                            .clicked()
+                        {
+                            self.export_scale = s;
+                        }
                     }
-                }
+                });
+                ui.label(
+                    RichText::new("Export flattens all visible layers at full resolution.").weak(),
+                );
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("Export").clicked() {
+                        go = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        self.dialog = Dialog::None;
+                    }
+                });
             });
-            ui.label(RichText::new("Export flattens all visible layers at full resolution.").weak());
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button("Export").clicked() {
-                    go = true;
-                }
-                if ui.button("Cancel").clicked() {
-                    self.dialog = Dialog::None;
-                }
-            });
-        });
         if go {
             let mut path = std::path::PathBuf::from(self.export_path.trim());
             if path.extension().is_none() {
@@ -329,38 +443,67 @@ impl CanvasApp {
 
     fn dialog_preferences(&mut self, ctx: &egui::Context) {
         let mut open = true;
-        egui::Window::new("Preferences").open(&mut open).collapsible(false).default_size([480.0, 420.0]).show(ctx, |ui| {
-            widgets::section(ui, "Performance");
-            ui.label("Preview pixel budget");
-            ui.add(egui::Slider::new(&mut self.prefs.preview_pixels, 250_000..=32_000_000).logarithmic(true).suffix(" px"));
-            ui.label(RichText::new("Lower values composite a smaller proof on screen and use less memory.").weak());
-            ui.checkbox(&mut self.prefs.checkerboard, "Checkerboard behind transparency");
-            ui.checkbox(&mut self.prefs.rulers, "Show rulers");
-            ui.checkbox(&mut self.prefs.brush_cursor, "Show brush cursor");
-            widgets::section(ui, "Editing");
-            ui.label("Undo history depth");
-            ui.add(egui::Slider::new(&mut self.prefs.undo_depth, 4..=200));
-            ui.label("Autosave interval (minutes, 0 = off)");
-            ui.add(egui::Slider::new(&mut self.prefs.autosave_minutes, 0..=30));
-            widgets::labeled_slider(ui, "Magic wand tolerance", &mut self.prefs.wand_tolerance, 0.0..=1.0, 2, "");
-            ui.label("Default feather radius (px)");
-            ui.add(egui::Slider::new(&mut self.prefs.feather, 0..=64));
-            widgets::section(ui, "Export");
-            let mut q = self.prefs.export_quality as f32;
-            if widgets::labeled_slider(ui, "JPEG/WebP quality", &mut q, 10.0..=100.0, 0, "") {
-                self.prefs.export_quality = q.round() as u8;
-            }
-            ui.separator();
-            if ui.button("Save preferences").clicked() {
-                self.prefs.write_into(&mut self.host.settings);
-                let _ = solis_core::settings::save_settings(&self.host.settings_path, &self.host.settings);
-                self.host.autosave_interval_ms = self.prefs.autosave_minutes as u64 * 60_000;
-                self.host.undo = solis_core::undo::UndoHistory::new(self.prefs.undo_depth.max(4) as usize, 256 * 1024 * 1024);
-                self.canvas.checkerboard = self.prefs.checkerboard;
-                self.state.notify("Preferences saved", true);
-                self.dialog = Dialog::None;
-            }
-        });
+        egui::Window::new("Preferences")
+            .open(&mut open)
+            .collapsible(false)
+            .default_size([480.0, 420.0])
+            .show(ctx, |ui| {
+                widgets::section(ui, "Performance");
+                ui.label("Preview pixel budget");
+                ui.add(
+                    egui::Slider::new(&mut self.prefs.preview_pixels, 250_000..=32_000_000)
+                        .logarithmic(true)
+                        .suffix(" px"),
+                );
+                ui.label(
+                    RichText::new(
+                        "Lower values composite a smaller proof on screen and use less memory.",
+                    )
+                    .weak(),
+                );
+                ui.checkbox(
+                    &mut self.prefs.checkerboard,
+                    "Checkerboard behind transparency",
+                );
+                ui.checkbox(&mut self.prefs.rulers, "Show rulers");
+                ui.checkbox(&mut self.prefs.brush_cursor, "Show brush cursor");
+                widgets::section(ui, "Editing");
+                ui.label("Undo history depth");
+                ui.add(egui::Slider::new(&mut self.prefs.undo_depth, 4..=200));
+                ui.label("Autosave interval (minutes, 0 = off)");
+                ui.add(egui::Slider::new(&mut self.prefs.autosave_minutes, 0..=30));
+                widgets::labeled_slider(
+                    ui,
+                    "Magic wand tolerance",
+                    &mut self.prefs.wand_tolerance,
+                    0.0..=1.0,
+                    2,
+                    "",
+                );
+                ui.label("Default feather radius (px)");
+                ui.add(egui::Slider::new(&mut self.prefs.feather, 0..=64));
+                widgets::section(ui, "Export");
+                let mut q = self.prefs.export_quality as f32;
+                if widgets::labeled_slider(ui, "JPEG/WebP quality", &mut q, 10.0..=100.0, 0, "") {
+                    self.prefs.export_quality = q.round() as u8;
+                }
+                ui.separator();
+                if ui.button("Save preferences").clicked() {
+                    self.prefs.write_into(&mut self.host.settings);
+                    let _ = solis_core::settings::save_settings(
+                        &self.host.settings_path,
+                        &self.host.settings,
+                    );
+                    self.host.autosave_interval_ms = self.prefs.autosave_minutes as u64 * 60_000;
+                    self.host.undo = solis_core::undo::UndoHistory::new(
+                        self.prefs.undo_depth.max(4) as usize,
+                        256 * 1024 * 1024,
+                    );
+                    self.canvas.checkerboard = self.prefs.checkerboard;
+                    self.state.notify("Preferences saved", true);
+                    self.dialog = Dialog::None;
+                }
+            });
         if !open {
             self.dialog = Dialog::None;
         }
@@ -514,8 +657,12 @@ pub const LIMITATIONS: [&str; 12] = [
 impl CanvasApp {
     /// Apply plugin `idx` using the parameter values currently in the dialog.
     pub(crate) fn run_plugin_filter_index(&mut self, idx: usize) {
-        let Some(reg) = self.registry.as_ref() else { return };
-        let Some(installed) = reg.plugins.get(idx) else { return };
+        let Some(reg) = self.registry.as_ref() else {
+            return;
+        };
+        let Some(installed) = reg.plugins.get(idx) else {
+            return;
+        };
         let name = installed.manifest.name.clone();
         if !installed.enabled {
             self.state.notify(format!("{name} is disabled"), false);
@@ -526,7 +673,14 @@ impl CanvasApp {
             .get(idx)
             .filter(|v| v.len() == installed.manifest.params.len())
             .cloned()
-            .unwrap_or_else(|| installed.manifest.params.iter().map(|p| p.default).collect());
+            .unwrap_or_else(|| {
+                installed
+                    .manifest
+                    .params
+                    .iter()
+                    .map(|p| p.default)
+                    .collect()
+            });
         match installed.load() {
             Ok(plugin) => {
                 self.checkpoint(&format!("Plugin {name}"));
@@ -541,8 +695,9 @@ impl CanvasApp {
                     }
                 }
             }
-            Err(e) => self.state.notify(format!("Could not load {name}: {e}"), false),
+            Err(e) => self
+                .state
+                .notify(format!("Could not load {name}: {e}"), false),
         }
     }
 }
-

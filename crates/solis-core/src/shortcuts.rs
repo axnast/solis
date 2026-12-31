@@ -13,13 +13,28 @@ pub struct KeyChord {
 
 impl KeyChord {
     pub const fn ctrl(key: &'static str) -> Self {
-        Self { ctrl: true, shift: false, alt: false, key }
+        Self {
+            ctrl: true,
+            shift: false,
+            alt: false,
+            key,
+        }
     }
     pub const fn ctrl_shift(key: &'static str) -> Self {
-        Self { ctrl: true, shift: true, alt: false, key }
+        Self {
+            ctrl: true,
+            shift: true,
+            alt: false,
+            key,
+        }
     }
     pub const fn plain(key: &'static str) -> Self {
-        Self { ctrl: false, shift: false, alt: false, key }
+        Self {
+            ctrl: false,
+            shift: false,
+            alt: false,
+            key,
+        }
     }
     pub fn label(&self) -> String {
         let mut s = String::new();
@@ -59,7 +74,13 @@ impl ShortcutMap {
     }
 
     /// Register a shortcut; returns false (and keeps the existing binding) on conflict.
-    pub fn register(&mut self, action: &str, description: &str, chord: KeyChord, category: &'static str) -> bool {
+    pub fn register(
+        &mut self,
+        action: &str,
+        description: &str,
+        chord: KeyChord,
+        category: &'static str,
+    ) -> bool {
         if self.index.contains_key(&chord) {
             return false;
         }
@@ -75,7 +96,9 @@ impl ShortcutMap {
     }
 
     pub fn lookup(&self, chord: &KeyChord) -> Option<&str> {
-        self.index.get(chord).map(|&i| self.bindings[i].action.as_str())
+        self.index
+            .get(chord)
+            .map(|&i| self.bindings[i].action.as_str())
     }
 
     pub fn bindings(&self) -> &[Binding] {
@@ -91,7 +114,10 @@ impl ShortcutMap {
 
     /// All bindings in a category, for the shortcuts help window.
     pub fn by_category(&self, category: &str) -> Vec<&Binding> {
-        self.bindings.iter().filter(|b| b.category == category).collect()
+        self.bindings
+            .iter()
+            .filter(|b| b.category == category)
+            .collect()
     }
 }
 

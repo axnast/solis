@@ -27,8 +27,16 @@ pub struct Ffmpeg {
 impl Ffmpeg {
     /// Locate FFmpeg binaries: explicit dir, `SOLIS_FFMPEG_DIR`, then `PATH`.
     pub fn detect() -> Option<Self> {
-        let exe = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
-        let probe = if cfg!(windows) { "ffprobe.exe" } else { "ffprobe" };
+        let exe = if cfg!(windows) {
+            "ffmpeg.exe"
+        } else {
+            "ffmpeg"
+        };
+        let probe = if cfg!(windows) {
+            "ffprobe.exe"
+        } else {
+            "ffprobe"
+        };
         let mut dirs: Vec<PathBuf> = Vec::new();
         if let Ok(d) = std::env::var("SOLIS_FFMPEG_DIR") {
             dirs.push(PathBuf::from(d));
@@ -42,7 +50,10 @@ impl Ffmpeg {
             let f = dir.join(exe);
             let p = dir.join(probe);
             if f.is_file() && p.is_file() {
-                return Some(Self { ffmpeg: f, ffprobe: p });
+                return Some(Self {
+                    ffmpeg: f,
+                    ffprobe: p,
+                });
             }
         }
         None
@@ -104,7 +115,8 @@ impl Ffmpeg {
                         info.width = s["width"].as_u64().unwrap_or(0) as u32;
                         info.height = s["height"].as_u64().unwrap_or(0) as u32;
                         info.video_codec = s["codec_name"].as_str().unwrap_or("").to_string();
-                        if let Some(r) = s["avg_frame_rate"].as_str().or(s["r_frame_rate"].as_str()) {
+                        if let Some(r) = s["avg_frame_rate"].as_str().or(s["r_frame_rate"].as_str())
+                        {
                             info.fps = parse_fraction(r);
                         }
                         if let Some(rot) = s["side_data_list"][0]["rotation"].as_i64() {
@@ -124,7 +136,14 @@ impl Ffmpeg {
 
     /// Spawn a decoder producing raw RGBA frames of `w`×`h` at `fps` on stdout.
     /// If `start_secs` is given decoding seeks there first.
-    pub fn spawn_rgba_decoder(&self, path: &Path, w: u32, h: u32, fps: f64, start_secs: f64) -> Result<Child> {
+    pub fn spawn_rgba_decoder(
+        &self,
+        path: &Path,
+        w: u32,
+        h: u32,
+        fps: f64,
+        start_secs: f64,
+    ) -> Result<Child> {
         let mut cmd = Command::new(&self.ffmpeg);
         cmd.arg("-hide_banner").arg("-loglevel").arg("error");
         if start_secs > 0.0 {
@@ -141,11 +160,18 @@ impl Ffmpeg {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        cmd.spawn().map_err(|e| SolisError::other(format!("ffmpeg decode spawn: {e}")))
+        cmd.spawn()
+            .map_err(|e| SolisError::other(format!("ffmpeg decode spawn: {e}")))
     }
 
     /// Decode exactly one frame at `time_secs` into a surface.
-    pub fn decode_frame(&self, path: &Path, w: u32, h: u32, time_secs: f64) -> Result<solis_image::Surface> {
+    pub fn decode_frame(
+        &self,
+        path: &Path,
+        w: u32,
+        h: u32,
+        time_secs: f64,
+    ) -> Result<solis_image::Surface> {
         let mut cmd = Command::new(&self.ffmpeg);
         cmd.arg("-hide_banner")
             .arg("-loglevel")
@@ -165,7 +191,9 @@ impl Ffmpeg {
             .arg("-")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let out = cmd.output().map_err(|e| SolisError::other(format!("ffmpeg frame: {e}")))?;
+        let out = cmd
+            .output()
+            .map_err(|e| SolisError::other(format!("ffmpeg frame: {e}")))?;
         if !out.status.success() {
             return Err(SolisError::invalid(format!(
                 "ffmpeg decode failed: {}",
@@ -176,11 +204,22 @@ impl Ffmpeg {
         if out.stdout.len() < expect {
             return Err(SolisError::invalid("ffmpeg returned a short frame"));
         }
-        Ok(solis_image::Surface::from_rgba(w, h, out.stdout[..expect].to_vec()))
+        Ok(solis_image::Surface::from_rgba(
+            w,
+            h,
+            out.stdout[..expect].to_vec(),
+        ))
     }
 
     /// Encode a sequence of RGBA frames piped to stdin into an MP4 (H.264/AAC if available).
-    pub fn spawn_rgba_encoder(&self, out_path: &Path, w: u32, h: u32, fps: f64, audio_input: Option<&Path>) -> Result<Child> {
+    pub fn spawn_rgba_encoder(
+        &self,
+        out_path: &Path,
+        w: u32,
+        h: u32,
+        fps: f64,
+        audio_input: Option<&Path>,
+    ) -> Result<Child> {
         let mut cmd = Command::new(&self.ffmpeg);
         cmd.arg("-hide_banner")
             .arg("-loglevel")
@@ -208,13 +247,18 @@ impl Ffmpeg {
             .arg("-pix_fmt")
             .arg("yuv420p");
         if audio_input.is_some() {
-            cmd.arg("-c:a").arg("aac").arg("-b:a").arg("160k").arg("-shortest");
+            cmd.arg("-c:a")
+                .arg("aac")
+                .arg("-b:a")
+                .arg("160k")
+                .arg("-shortest");
         }
         cmd.arg("-movflags").arg("+faststart").arg(out_path);
         cmd.stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        cmd.spawn().map_err(|e| SolisError::other(format!("ffmpeg encode spawn: {e}")))
+        cmd.spawn()
+            .map_err(|e| SolisError::other(format!("ffmpeg encode spawn: {e}")))
     }
 
     /// Extract an audio track to 16-bit WAV for waveform/audio processing.
@@ -298,11 +342,9 @@ pub fn drain_stderr(stderr: Option<std::process::ChildStderr>) -> String {
     let mut out = String::new();
     if let Some(se) = stderr {
         let reader = BufReader::new(se);
-        for line in reader.lines().take(200) {
-            if let Ok(l) = line {
-                out.push_str(&l);
-                out.push('\n');
-            }
+        for l in reader.lines().take(200).flatten() {
+            out.push_str(&l);
+            out.push('\n');
         }
     }
     out.chars().take(16 * 1024).collect()

@@ -34,16 +34,8 @@ macro_rules! mark {
             id: $id,
             name: $name,
             initials: $initials,
-            svg: include_bytes!(concat!(
-                "../../../assets/branding/icons/",
-                $stem,
-                ".svg"
-            )),
-            png: include_bytes!(concat!(
-                "../../../assets/branding/png/256/",
-                $stem,
-                ".png"
-            )),
+            svg: include_bytes!(concat!("../../../assets/branding/icons/", $stem, ".svg")),
+            png: include_bytes!(concat!("../../../assets/branding/png/256/", $stem, ".png")),
         }
     };
 }
@@ -59,7 +51,12 @@ pub const APP_MARKS: &[AppMark] = &[
     mark!("press", "Solis Press", "Pr", "solis-press"),
     mark!("bridge", "Solis Bridge", "Br", "solis-bridge"),
     mark!("motion", "Solis Motion", "Mo", "solis-motion"),
-    mark!("motion-graphics", "Solis Motion Graphics", "Mg", "solis-motion-graphics"),
+    mark!(
+        "motion-graphics",
+        "Solis Motion Graphics",
+        "Mg",
+        "solis-motion-graphics"
+    ),
     mark!("encode", "Solis Encode", "En", "solis-encode"),
     mark!("wave", "Solis Wave", "Wv", "solis-wave"),
     mark!("animate", "Solis Animate", "An", "solis-animate"),

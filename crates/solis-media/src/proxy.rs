@@ -1,7 +1,7 @@
 //! Proxy / media cache management.
 
 use crate::ffmpeg::Ffmpeg;
-use solis_core::{Result, SolisError};
+use solis_core::Result;
 use std::path::{Path, PathBuf};
 
 /// Cache key derived from file path + size + mtime.
@@ -67,16 +67,18 @@ pub fn clear_cache(app: &str) -> Result<()> {
 /// Remove cache entries older than `max_age_days`.
 pub fn prune_old_cache(app: &str, max_age_days: u64) -> Result<usize> {
     let dir = cache_dir(app);
-    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(max_age_days * 86400);
+    let cutoff =
+        std::time::SystemTime::now() - std::time::Duration::from_secs(max_age_days * 86400);
     let mut removed = 0;
     if let Ok(rd) = std::fs::read_dir(&dir) {
         for e in rd.flatten() {
             let p = e.path();
             if let Ok(m) = e.metadata() {
-                if m.is_file() && m.modified().map(|t| t < cutoff).unwrap_or(false) {
-                    if std::fs::remove_file(&p).is_ok() {
-                        removed += 1;
-                    }
+                if m.is_file()
+                    && m.modified().map(|t| t < cutoff).unwrap_or(false)
+                    && std::fs::remove_file(&p).is_ok()
+                {
+                    removed += 1;
                 }
             }
         }

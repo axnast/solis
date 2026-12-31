@@ -126,8 +126,10 @@ pub fn show_canvas(
                 let before = state.screen_to_norm(ptr, state.doc_rect(rect, img_w, img_h));
                 state.zoom = new_zoom;
                 let after = state.screen_to_norm(ptr, state.doc_rect(rect, img_w, img_h));
-                state.pan += Vec2::new((after.x - before.x) * img_w as f32, (after.y - before.y) * img_h as f32)
-                    * state.zoom;
+                state.pan += Vec2::new(
+                    (after.x - before.x) * img_w as f32,
+                    (after.y - before.y) * img_h as f32,
+                ) * state.zoom;
             } else {
                 state.zoom = new_zoom;
             }
@@ -160,14 +162,27 @@ pub fn show_canvas(
             let split_x = doc.left() + doc.width() * state.split_position.clamp(0.05, 0.95);
             if let Some(tex) = before_tex.or(after_tex) {
                 let left = Rect::from_min_max(doc.min, Pos2::new(split_x, doc.bottom()));
-                painter.image(tex, left, Rect::from_min_max(uv.min, Pos2::new(state.split_position, 1.0)), Color32::WHITE);
+                painter.image(
+                    tex,
+                    left,
+                    Rect::from_min_max(uv.min, Pos2::new(state.split_position, 1.0)),
+                    Color32::WHITE,
+                );
             }
             if let Some(tex) = after_tex {
                 let right = Rect::from_min_max(Pos2::new(split_x, doc.top()), doc.max);
-                painter.image(tex, right, Rect::from_min_max(Pos2::new(state.split_position, 0.0), uv.max), Color32::WHITE);
+                painter.image(
+                    tex,
+                    right,
+                    Rect::from_min_max(Pos2::new(state.split_position, 0.0), uv.max),
+                    Color32::WHITE,
+                );
             }
             painter.line_segment(
-                [Pos2::new(split_x, doc.top()), Pos2::new(split_x, doc.bottom())],
+                [
+                    Pos2::new(split_x, doc.top()),
+                    Pos2::new(split_x, doc.bottom()),
+                ],
                 Stroke::new(1.5, Color32::from_white_alpha(200)),
             );
             painter.text(
@@ -187,7 +202,12 @@ pub fn show_canvas(
         }
     }
 
-    painter.rect_stroke(doc, 0.0, Stroke::new(1.0, Color32::from_white_alpha(50)), StrokeKind::Outside);
+    painter.rect_stroke(
+        doc,
+        0.0,
+        Stroke::new(1.0, Color32::from_white_alpha(50)),
+        StrokeKind::Outside,
+    );
 
     // Crop overlay.
     if state.cropping {
@@ -225,20 +245,59 @@ fn draw_crop_overlay(
     );
     // Dim everything outside the crop.
     let dim = Color32::from_black_alpha(140);
-    painter.rect_filled(Rect::from_min_max(doc.min, Pos2::new(doc.right(), crop_rect.top())), 0.0, dim);
-    painter.rect_filled(Rect::from_min_max(Pos2::new(doc.left(), crop_rect.bottom()), doc.max), 0.0, dim);
-    painter.rect_filled(Rect::from_min_max(Pos2::new(doc.left(), crop_rect.top()), Pos2::new(crop_rect.left(), crop_rect.bottom())), 0.0, dim);
-    painter.rect_filled(Rect::from_min_max(Pos2::new(crop_rect.right(), crop_rect.top()), Pos2::new(doc.right(), crop_rect.bottom())), 0.0, dim);
+    painter.rect_filled(
+        Rect::from_min_max(doc.min, Pos2::new(doc.right(), crop_rect.top())),
+        0.0,
+        dim,
+    );
+    painter.rect_filled(
+        Rect::from_min_max(Pos2::new(doc.left(), crop_rect.bottom()), doc.max),
+        0.0,
+        dim,
+    );
+    painter.rect_filled(
+        Rect::from_min_max(
+            Pos2::new(doc.left(), crop_rect.top()),
+            Pos2::new(crop_rect.left(), crop_rect.bottom()),
+        ),
+        0.0,
+        dim,
+    );
+    painter.rect_filled(
+        Rect::from_min_max(
+            Pos2::new(crop_rect.right(), crop_rect.top()),
+            Pos2::new(doc.right(), crop_rect.bottom()),
+        ),
+        0.0,
+        dim,
+    );
 
     // Rule-of-thirds guides.
     for i in 1..3 {
         let t = i as f32 / 3.0;
         let x = crop_rect.left() + crop_rect.width() * t;
         let y = crop_rect.top() + crop_rect.height() * t;
-        painter.line_segment([Pos2::new(x, crop_rect.top()), Pos2::new(x, crop_rect.bottom())], Stroke::new(1.0, Color32::from_white_alpha(40)));
-        painter.line_segment([Pos2::new(crop_rect.left(), y), Pos2::new(crop_rect.right(), y)], Stroke::new(1.0, Color32::from_white_alpha(40)));
+        painter.line_segment(
+            [
+                Pos2::new(x, crop_rect.top()),
+                Pos2::new(x, crop_rect.bottom()),
+            ],
+            Stroke::new(1.0, Color32::from_white_alpha(40)),
+        );
+        painter.line_segment(
+            [
+                Pos2::new(crop_rect.left(), y),
+                Pos2::new(crop_rect.right(), y),
+            ],
+            Stroke::new(1.0, Color32::from_white_alpha(40)),
+        );
     }
-    painter.rect_stroke(crop_rect, 0.0, Stroke::new(1.5, Color32::WHITE), StrokeKind::Inside);
+    painter.rect_stroke(
+        crop_rect,
+        0.0,
+        Stroke::new(1.5, Color32::WHITE),
+        StrokeKind::Inside,
+    );
 
     // Handles.
     let handles = [
@@ -331,7 +390,10 @@ mod tests {
 
     #[test]
     fn aspect_presets_map_to_ratios() {
-        assert!(aspect_preset(0, 3000, 2000).is_none(), "Free aspect means no change");
+        assert!(
+            aspect_preset(0, 3000, 2000).is_none(),
+            "Free aspect means no change"
+        );
         let original = aspect_preset(1, 3000, 2000).unwrap();
         assert!(original.is_full());
         let square = aspect_preset(2, 3000, 2000).unwrap();

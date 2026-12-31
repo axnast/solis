@@ -203,7 +203,12 @@ impl ProofCache {
 
     /// Remove every proof belonging to a photo (e.g. when the record is deleted).
     pub fn purge_photo(&mut self, photo_id: u64) -> usize {
-        let keys: Vec<ProofKey> = self.entries.keys().filter(|k| k.photo_id == photo_id).copied().collect();
+        let keys: Vec<ProofKey> = self
+            .entries
+            .keys()
+            .filter(|k| k.photo_id == photo_id)
+            .copied()
+            .collect();
         for k in &keys {
             if let Some(p) = self.entries.remove(k) {
                 self.bytes = self.bytes.saturating_sub(p.approx_bytes());
@@ -295,7 +300,11 @@ impl PreviewWorker {
                 while let Ok(job) = job_rx.recv() {
                     match job {
                         Job::Shutdown => break,
-                        Job::Build { key, path, settings } => {
+                        Job::Build {
+                            key,
+                            path,
+                            settings,
+                        } => {
                             let proof = build_proof(&path, &settings, key);
                             if let Ok(mut p) = pending_worker.lock() {
                                 p.remove(&key);
@@ -308,7 +317,13 @@ impl PreviewWorker {
                 }
             })
             .ok();
-        Self { tx: Some(tx), rx, handle, pending, completed: 0 }
+        Self {
+            tx: Some(tx),
+            rx,
+            handle,
+            pending,
+            completed: 0,
+        }
     }
 
     /// Queue a proof build. Returns false when an identical build is already in flight.
@@ -322,7 +337,11 @@ impl PreviewWorker {
         }
         let Some(tx) = &self.tx else { return false };
         if tx
-            .send(Job::Build { key, path: path.to_path_buf(), settings: Box::new(settings.clone()) })
+            .send(Job::Build {
+                key,
+                path: path.to_path_buf(),
+                settings: Box::new(settings.clone()),
+            })
             .is_err()
         {
             return false;
@@ -390,7 +409,10 @@ pub struct PreviewBudget {
 
 impl Default for PreviewBudget {
     fn default() -> Self {
-        Self { long_edge: 1600, cache_mb: 384 }
+        Self {
+            long_edge: 1600,
+            cache_mb: 384,
+        }
     }
 }
 
@@ -424,7 +446,8 @@ mod tests {
     use solis_image::codec;
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("solis-darkroom-prev-{tag}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("solis-darkroom-prev-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -436,7 +459,11 @@ mod tests {
         let mut b = DevelopSettings::default();
         assert_eq!(hash_settings(&a), hash_settings(&b));
         b.exposure = 0.5;
-        assert_ne!(hash_settings(&a), hash_settings(&b), "hash must change with settings");
+        assert_ne!(
+            hash_settings(&a),
+            hash_settings(&b),
+            "hash must change with settings"
+        );
         // Deterministic across separate calls.
         assert_eq!(hash_settings(&b), hash_settings(&b));
     }
@@ -470,10 +497,22 @@ mod tests {
                 error: None,
             });
         }
-        assert!(cache.bytes() <= 30_000, "cache must respect its byte budget: {}", cache.bytes());
-        assert!(cache.len() < 10, "some entries must have been evicted, len={}", cache.len());
-        assert!(cache.len() >= 1);
-        assert!(cache.len() <= 4, "expected roughly 3 entries, got {}", cache.len());
+        assert!(
+            cache.bytes() <= 30_000,
+            "cache must respect its byte budget: {}",
+            cache.bytes()
+        );
+        assert!(
+            cache.len() < 10,
+            "some entries must have been evicted, len={}",
+            cache.len()
+        );
+        assert!(!cache.is_empty());
+        assert!(
+            cache.len() <= 4,
+            "expected roughly 3 entries, got {}",
+            cache.len()
+        );
     }
 
     #[test]
@@ -483,7 +522,13 @@ mod tests {
             let key = ProofKey::new(id, &DevelopSettings::default(), 40, ProofKind::Thumb);
             let mut s = Surface::new(30, 30);
             s.fill(Rgba8::WHITE);
-            Proof { key, surface: s, original_size: (30, 30), from_raw: false, error: None }
+            Proof {
+                key,
+                surface: s,
+                original_size: (30, 30),
+                from_raw: false,
+                error: None,
+            }
         };
         let k1 = ProofKey::new(1, &DevelopSettings::default(), 40, ProofKind::Thumb);
         let k2 = ProofKey::new(2, &DevelopSettings::default(), 40, ProofKind::Thumb);
@@ -494,7 +539,10 @@ mod tests {
         for i in 3..12u64 {
             cache.insert(mk(i));
         }
-        assert!(cache.contains(&k1), "recently used proof must survive eviction");
+        assert!(
+            cache.contains(&k1),
+            "recently used proof must survive eviction"
+        );
         let _ = k2;
     }
 
@@ -526,14 +574,20 @@ mod tests {
         let src = Surface::filled(400, 200, Rgba8::new(120, 120, 120, 255));
         codec::save(&src, &path, 100).unwrap();
 
-        let settings = DevelopSettings { exposure: 1.0, ..Default::default() };
+        let settings = DevelopSettings {
+            exposure: 1.0,
+            ..Default::default()
+        };
         let key = ProofKey::new(1, &settings, 100, ProofKind::Standard);
         let proof = build_proof(&path, &settings, key);
         assert!(proof.error.is_none(), "unexpected error: {:?}", proof.error);
         assert_eq!(proof.original_size, (400, 200));
         assert_eq!(proof.surface.width, 100);
         assert_eq!(proof.surface.height, 50);
-        assert!(proof.surface.get(10, 10).r > 130, "settings must be applied to the proof");
+        assert!(
+            proof.surface.get(10, 10).r > 130,
+            "settings must be applied to the proof"
+        );
     }
 
     #[test]
@@ -542,11 +596,18 @@ mod tests {
         let path = dir.join("flat.png");
         let src = Surface::filled(64, 64, Rgba8::new(100, 100, 100, 255));
         codec::save(&src, &path, 100).unwrap();
-        let settings = DevelopSettings { exposure: 3.0, ..Default::default() };
+        let settings = DevelopSettings {
+            exposure: 3.0,
+            ..Default::default()
+        };
         let key = ProofKey::new(1, &settings, 64, ProofKind::Original);
         let proof = build_proof(&path, &settings, key);
         assert!(proof.surface.width.max(proof.surface.height) <= 64);
-        assert_eq!(proof.surface.get(5, 5).r, 100, "before-proof must be untouched");
+        assert_eq!(
+            proof.surface.get(5, 5).r,
+            100,
+            "before-proof must be untouched"
+        );
     }
 
     #[test]
@@ -564,7 +625,15 @@ mod tests {
         let path = dir.join("sq.png");
         let src = Surface::filled(200, 100, Rgba8::new(60, 60, 60, 255));
         codec::save(&src, &path, 100).unwrap();
-        let settings = DevelopSettings { crop: Crop { x: 0.25, y: 0.0, w: 0.5, h: 1.0 }, ..Default::default() };
+        let settings = DevelopSettings {
+            crop: Crop {
+                x: 0.25,
+                y: 0.0,
+                w: 0.5,
+                h: 1.0,
+            },
+            ..Default::default()
+        };
         let key = ProofKey::new(1, &settings, 2000, ProofKind::Standard);
         let proof = build_proof(&path, &settings, key);
         // 200x100 cropped to the middle half => 100x100, already under budget.
@@ -575,11 +644,19 @@ mod tests {
     fn worker_builds_proofs_off_the_ui_thread() {
         let dir = temp_dir("worker");
         let path = dir.join("job.png");
-        codec::save(&Surface::filled(80, 60, Rgba8::new(30, 60, 90, 255)), &path, 90).unwrap();
+        codec::save(
+            &Surface::filled(80, 60, Rgba8::new(30, 60, 90, 255)),
+            &path,
+            90,
+        )
+        .unwrap();
 
         let mut worker = PreviewWorker::spawn();
         let mut cache = ProofCache::new(8 * 1024 * 1024);
-        let settings = DevelopSettings { contrast: 20.0, ..Default::default() };
+        let settings = DevelopSettings {
+            contrast: 20.0,
+            ..Default::default()
+        };
         let key = ProofKey::new(42, &settings, 64, ProofKind::Thumb);
         assert!(worker.request(key, &path, &settings));
         // Duplicate request while in flight is ignored.
@@ -590,7 +667,10 @@ mod tests {
             worker.poll(&mut cache);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        assert!(cache.contains(&key), "worker did not deliver the proof in time");
+        assert!(
+            cache.contains(&key),
+            "worker did not deliver the proof in time"
+        );
         let p = cache.get(&key).unwrap();
         assert!(p.error.is_none());
         assert_eq!(p.original_size, (80, 60));
@@ -601,14 +681,20 @@ mod tests {
 
     #[test]
     fn preview_budget_maps_to_cache_size() {
-        let b = PreviewBudget { long_edge: 1600, cache_mb: 256 };
+        let b = PreviewBudget {
+            long_edge: 1600,
+            cache_mb: 256,
+        };
         assert_eq!(b.cache_bytes(), 256 * 1024 * 1024);
         assert_eq!(b.bytes_per_proof(), 1600 * 1600 * 4);
         // 256 MiB / (1600*1600*4 B) = 26 full-size proofs.
         assert_eq!(b.proofs_that_fit(), 26);
         assert!(b.label().contains("1600"));
         assert_eq!(PreviewBudget::CHOICES.len(), 4);
-        let tiny = PreviewBudget { long_edge: 512, cache_mb: 16 };
+        let tiny = PreviewBudget {
+            long_edge: 512,
+            cache_mb: 16,
+        };
         assert!(tiny.cache_bytes() > 0);
     }
 }
