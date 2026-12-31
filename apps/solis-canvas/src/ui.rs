@@ -1129,6 +1129,16 @@ impl CanvasApp {
         if let Some(p) = dropped {
             self.open_file(&p);
         }
+        // Repaint only while something is happening: an active gesture, a job
+        // running, or a notice that has to expire. An idle editor should cost
+        // nothing, so there is no unconditional 60 Hz loop here.
+        let busy = !matches!(self.state.gesture, crate::tools::Gesture::None)
+            || self.state.fit_pending
+            || self.state.notice_visible().is_some()
+            || self.state.job.is_some();
+        if busy {
+            ctx.request_repaint_after(std::time::Duration::from_millis(16));
+        }
     }
 
     pub(crate) fn finish_frame(&mut self, ctx: &egui::Context) {
@@ -1262,7 +1272,6 @@ impl eframe::App for CanvasApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.begin_frame(&ctx);
-        ctx.request_repaint_after(std::time::Duration::from_millis(16));
 
         // Shell menus + shortcuts
         let mut action: Option<ShellAction> = self.shell.poll_shortcuts(&ctx);

@@ -3,6 +3,7 @@
 
 use crate::app::Dialog;
 use crate::export::{render_filename, ExportFormat, ExportSettings};
+use crate::panels::export_formats;
 use crate::library::format_bytes;
 use crate::preview::PreviewBudget;
 use crate::ui::{Chrome, DarkroomApp};
@@ -51,7 +52,7 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
 
             ui.label(RichText::new("Format").strong());
             ui.horizontal(|ui| {
-                for f in ExportFormat::ALL {
+                for f in export_formats() {
                     ui.selectable_value(&mut opts.format, f, f.name());
                 }
             });
@@ -82,7 +83,7 @@ fn export_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
                         .hint_text("{name}-{index}")
                         .desired_width(240.0),
                 );
-                ui.label(RichText::new("tokens: {name} {index} {rating}").weak().size(10.0));
+                hint(ui, "tokens: {name} {index} {rating}");
             });
             let preview = render_filename(&opts.filename_pattern, &first_stem, 1, first_rating);
             ui.label(
@@ -200,6 +201,7 @@ fn preferences_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
                 }
             });
             let b = &app.state.prefs.preview;
+            hint(ui, &b.label());
             ui.label(
                 RichText::new(format!(
                     "≈ {} proof(s) fit in the cache at this budget ({}/proof).",
@@ -285,12 +287,24 @@ fn save_preset_dialog(app: &mut DarkroomApp, ctx: &egui::Context) {
                 save = true;
             }
             if let Some(store) = &app.state.preset_store {
-                if !app.state.preset_name.trim().is_empty() && store.has_user_preset(&app.state.preset_name) {
-                    ui.label(
-                        RichText::new("A user preset with this name exists and will be overwritten.")
+                let typed = app.state.preset_name.trim();
+                if !typed.is_empty() {
+                    if store.has_user_preset(typed) {
+                        ui.label(
+                            RichText::new("A user preset with this name exists and will be overwritten.")
+                                .color(Chrome::STAR)
+                                .size(11.0),
+                        );
+                    } else if store.find(typed).map(|p| p.builtin).unwrap_or(false) {
+                        ui.label(
+                            RichText::new(
+                                "This name matches a built-in preset; a user preset with the same name is \
+                                 listed separately and does not replace the built-in.",
+                            )
                             .color(Chrome::STAR)
                             .size(11.0),
-                    );
+                        );
+                    }
                 }
                 if !store.errors.is_empty() {
                     ui.label(RichText::new(format!("{} preset file(s) failed to load.", store.errors.len())).color(Chrome::DANGER).size(11.0));

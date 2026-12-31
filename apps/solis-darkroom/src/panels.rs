@@ -11,7 +11,7 @@ use crate::develop::{Crop, DevelopSettings, HSL_NAMES, CROP_ASPECTS};
 use crate::export::ExportFormat;
 use crate::library::format_bytes;
 use crate::presets::Preset;
-use crate::preview::{ProofKind, ProofKey};
+use crate::preview::ProofKind;
 use crate::ui::{Chrome, DarkroomApp};
 use egui::{Color32, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
 use solis_ui::widgets::{kv_row, labeled_slider};
@@ -280,6 +280,10 @@ fn filter_strip(app: &mut DarkroomApp, ui: &mut Ui) {
             app.state.filter.missing_only = missing;
             app.state.refresh_visible();
         }
+        if !app.state.filter.is_empty() && ui.small_button("Clear all filters").clicked() {
+            app.state.filter = Filter::default();
+            app.state.refresh_visible();
+        }
     });
 }
 
@@ -426,6 +430,10 @@ pub fn right_panel(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
 
 fn histogram(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
     if !app.state.show_histogram {
+        return;
+    }
+    if app.state.cache.is_empty() {
+        ui.label(RichText::new("Histogram — the cache is empty").weak().size(11.0));
         return;
     }
     let Some((key, _settings)) = app.canvas_proof_request() else {
@@ -591,6 +599,27 @@ fn library_inspector(app: &mut DarkroomApp, ui: &mut Ui) {
             }
         }
     });
+    // Existing keywords elsewhere in the catalog, as one-click suggestions.
+    let typed = app.keyword_input.trim().to_lowercase();
+    let existing: Vec<String> = app
+        .state
+        .catalog
+        .all_keywords()
+        .into_iter()
+        .filter(|k| !keywords.iter().any(|have| have.eq_ignore_ascii_case(k)))
+        .filter(|k| typed.is_empty() || k.to_lowercase().contains(&typed))
+        .take(12)
+        .collect();
+    if !existing.is_empty() {
+        ui.label(RichText::new("Used elsewhere in the catalog").weak().size(10.0));
+        ui.horizontal_wrapped(|ui| {
+            for kw in existing {
+                if ui.small_button(format!("+ {kw}")).on_hover_text("Add this keyword").clicked() {
+                    app.state.add_keyword(&kw);
+                }
+            }
+        });
+    }
 }
 
 fn develop_panel(app: &mut DarkroomApp, ui: &mut Ui) {
@@ -623,6 +652,15 @@ fn develop_panel(app: &mut DarkroomApp, ui: &mut Ui) {
         }
         if ui.small_button("Sync").on_hover_text("Sync settings to the selection").clicked() {
             action = Some(Action::Sync);
+        }
+    });
+
+    ui.horizontal(|ui| {
+        let chip = develop_chip_text(&d);
+        let color = if d.is_identity() { Chrome::TEXT_WEAK } else { Chrome::ACCENT };
+        ui.label(RichText::new(chip).size(10.5).color(color));
+        if let Some(p) = app.state.current_photo() {
+            ui.label(RichText::new(format!("· {}", p.name)).weak().size(10.5));
         }
     });
 
@@ -764,9 +802,23 @@ fn develop_panel(app: &mut DarkroomApp, ui: &mut Ui) {
         for p in presets {
             ui.horizontal(|ui| {
                 let label = RichText::new(&p.name).size(12.0);
-                if ui.selectable_label(false, label).on_hover_text(p.description.clone()).clicked() {
+                let resp = ui.selectable_label(false, label).on_hover_text(format!(
+                    "{}\nClick to apply. Right-click for a partial merge.",
+                    p.description
+                ));
+                if resp.clicked() {
                     action = Some(Action::Preset(p.clone()));
                 }
+                resp.context_menu(|ui| {
+                    if ui.button("Merge (only non-default fields)").clicked() {
+                        action = Some(Action::MergePreset(p.clone()));
+                        ui.close();
+                    }
+                    if !p.builtin && ui.button("Delete this user preset").clicked() {
+                        action = Some(Action::DeletePreset(p.name.clone()));
+                        ui.close();
+                    }
+                });
                 if !p.builtin {
                     if ui.small_button("×").on_hover_text("Delete this user preset").clicked() {
                         action = Some(Action::DeletePreset(p.name.clone()));
@@ -817,6 +869,13 @@ fn develop_panel(app: &mut DarkroomApp, ui: &mut Ui) {
             app.curve_photo = None;
             app.state.status = format!("Applied preset “{}”", p.name);
         }
+        Some(Action::MergePreset(p)) => {
+            let cur = app.state.current_settings().unwrap_or_default();
+            let merged = crate::presets::merge_preset(&cur, &p);
+            app.state.edit_develop(|s| *s = merged);
+            app.curve_photo = None;
+            app.state.status = format!("Merged preset “{}” into the current settings", p.name);
+        }
         Some(Action::DeletePreset(name)) => {
             if let Some(store) = app.state.preset_store.as_mut() {
                 match store.delete(&name) {
@@ -835,6 +894,7 @@ enum Action {
     Paste,
     Sync,
     Preset(Preset),
+    MergePreset(Preset),
     DeletePreset(String),
 }
 
@@ -846,22 +906,29 @@ pub fn centre(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
     }
 
     // Resolve the proofs the canvas wants.
+    //
+    // The displayed proof goes through `ProofCache::get`, which marks it as recently
+    // used so a slider drag cannot evict the frame the user is looking at. Everything
+    // else (histogram, thumbnails) uses `peek` and must not disturb the LRU order.
     let after = app.canvas_proof_request();
     let mut tex_after = None;
     let mut dims = (0u32, 0u32);
+    let mut missing_after = false;
     if let Some((key, _)) = &after {
-        if let Some(proof) = app.state.cache.peek(key) {
+        if let Some(proof) = app.state.cache.get(key) {
             if app.state.view_mode != ViewMode::Before {
                 dims = (proof.surface.width, proof.surface.height);
             }
             tex_after = Some(app.textures.canvas_texture(ctx, *key, proof));
+        } else {
+            missing_after = true;
         }
     }
 
     let mut tex_before = None;
     if matches!(app.state.view_mode, ViewMode::Before | ViewMode::Split) && !app.canvas.cropping {
         if let Some(key) = app.state.canvas_key(ProofKind::Original) {
-            if let Some(proof) = app.state.cache.peek(&key) {
+            if let Some(proof) = app.state.cache.get(&key) {
                 if app.state.view_mode == ViewMode::Before {
                     dims = (proof.surface.width, proof.surface.height);
                 }
@@ -875,9 +942,18 @@ pub fn centre(app: &mut DarkroomApp, ui: &mut Ui, ctx: &egui::Context) {
         let (rect, _resp) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
         ui.painter().rect_filled(rect, 0.0, Chrome::CANVAS_BG);
         let msg = if app.state.catalog.is_empty() {
-            "No photos yet.\n\nCatalog ▸ Import folder… (Ctrl+I), or drop a folder onto the window."
+            "No photos yet.\n\nCatalog ▸ Import folder… (Ctrl+I), or drop a folder onto the window.".to_string()
+        } else if missing_after && app.state.current.is_some() {
+            let (w, h) = app.current_image_dims().unwrap_or((0, 0));
+            format!(
+                "Building the proof of this photo…\n{} × {} px, downscaled to ≤ {} px for the canvas.\n\
+                 The work happens on a background thread, so the window stays responsive.",
+                w,
+                h,
+                app.state.prefs.preview.long_edge
+            )
         } else {
-            "Select a photo in the filmstrip.\nThe proof is built on a background thread."
+            "Select a photo in the filmstrip.\nThe proof is built on a background thread.".to_string()
         };
         ui.painter().text(
             rect.center(),
@@ -969,11 +1045,6 @@ fn crop_bar(app: &mut DarkroomApp, ui: &mut Ui) {
 
 // ---------------------------------------------------------------------- thumbnails
 
-/// Build the proof key for a thumbnail of `id` (used by the tests below too).
-pub fn thumb_key_for(photo_id: u64, settings: &DevelopSettings, long_edge: u32) -> ProofKey {
-    ProofKey::new(photo_id, settings, ProofKind::Thumb.max_dim(long_edge), ProofKind::Thumb)
-}
-
 /// Format a chip summary for the develop header.
 pub fn develop_chip_text(settings: &DevelopSettings) -> String {
     if settings.is_identity() {
@@ -1037,10 +1108,21 @@ mod tests {
 
     #[test]
     fn thumb_key_uses_thumb_budget() {
-        let k = thumb_key_for(7, &DevelopSettings::default(), 1600);
-        assert_eq!(k.photo_id, 7);
+        // The state builds the thumbnail key from the same preview budget as the
+        // canvas, but always at the small thumbnail size.
+        let mut state = crate::app::DarkroomState::new(Default::default());
+        let id = state
+            .catalog
+            .import_file(std::path::Path::new("C:/shots/seven.jpg"), Default::default(), 0)
+            .unwrap();
+        state.refresh_visible();
+        let k = state.thumb_key(id).unwrap();
+        assert_eq!(k.photo_id, id);
         assert_eq!(k.kind, ProofKind::Thumb);
         assert!(k.max_dim <= 384);
+        let canvas = state.canvas_key(ProofKind::Standard).unwrap();
+        assert_eq!(canvas.kind, ProofKind::Standard);
+        assert_ne!(canvas, k);
     }
 
     #[test]

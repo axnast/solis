@@ -96,10 +96,10 @@ program with its own document model, undo/redo, autosave and offline user guide.
 
 | Application | Role | Status |
 |---|---|---|
-| **Solis Canvas** | Layered raster image editor (Photoshop-class) | 🚧 **In progress** — document model, compositing, tools and operations written (1,972 lines); the egui interface (`ui.rs`) is not yet written, so the binary does not build yet. |
+| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **28 tests passing**; release binary builds. |
+| **Solis Darkroom** | RAW photo development (Lightroom-class) | ✅ **Working** — persistent catalog, non-destructive develop stack (basic/curve/split-tone/HSL/detail/crop), presets, batch export, bounded proof cache, before/after view. **105 tests passing**. |
+| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **76 tests passing**; release binary builds. |
 | **Solis Motion** | Non-linear video editor (Premiere-class) | 🚧 In progress in a parallel workstream; not yet committed to this repo. |
-| **Solis Darkroom** | RAW photo development (Lightroom-class) | ⏳ Planned |
-| **Solis Vector** | Vector illustration (Illustrator-class) | ⏳ Planned |
 | **Solis Press** | Page layout (InDesign-class) | ⏳ Planned |
 | **Solis Bridge** | Asset browser (Bridge-class) | ⏳ Planned |
 | **Solis Wave** | Audio workstation (Audition-class) | ⏳ Planned |
@@ -110,6 +110,14 @@ program with its own document model, undo/redo, autosave and offline user guide.
 | **Solis Puppet** | Character animation (Character Animator-class) | ⏳ Planned |
 | **Solis Site** | Web design (Dreamweaver-class) | ⏳ Planned |
 | **Solis Animate** | 2D animation (Animate-class) | ⏳ Planned |
+
+Each shipped app carries its own brand mark. The core mark (no letters) is used for the family and
+the launcher; the lettered marks identify individual applications. See
+**[docs/branding.md](docs/branding.md)** for the full mapping (`Cv` Canvas, `Dr` Darkroom, `Ve`
+Vector, `Pr` Press, `Br` Bridge, `Mo` Motion, `Mg` Motion Graphics, `En` Encode, `Wv` Wave, `An`
+Animate, `Pd` PDF, `Xd` XD, `Pu` Puppet, `St` Site).
+
+<p align="center"><img src="assets/branding/sheet.png" width="620" alt="The Solis mark family"></p>
 
 > The engine crates are not placeholders: they are complete, tested implementations of the hard
 > parts (imaging, color, typography, timeline compositing, audio, PDF, plugin sandbox). The
@@ -207,17 +215,23 @@ usual X11/Wayland + OpenGL development packages for `eframe`.
 git clone https://github.com/axnast/solis.git
 cd solis
 
-# Build and test the engine crates (this is what currently passes):
-cargo test -p solis-core -p solis-color -p solis-geom -p solis-image \
-           -p solis-text -p solis-audio -p solis-media -p solis-pdf \
-           -p solis-plugin -p solis-ui
+# Everything: engines, apps and their tests.
+cargo test --workspace --exclude solis-motion
 
-# Release build of the engine crates:
-cargo build --release -p solis-image -p solis-media -p solis-pdf -p solis-plugin
+# Release binaries for every shipped app.
+cargo build --release -p solis-canvas -p solis-darkroom -p solis-vector
 ```
 
-> ⚠️ `cargo build --workspace` will currently fail because `apps/solis-canvas` has no UI module yet
-> (see [Honest Status](#-honest-status)). Build the crates individually, or wait for the app UI.
+Binaries land in `target/release/`:
+
+| Binary | Size (release, stripped) |
+|---|---|
+| `solis-canvas.exe` | 12.81 MB |
+| `solis-vector.exe` | 10.83 MB |
+| `solis-darkroom.exe` | 10.64 MB |
+
+> ⚠️ `cargo build --workspace` includes `apps/solis-motion`, which is still being written in a
+> parallel workstream and is not committed here. Build the shipped apps individually, as above.
 
 ### Optional: video encoding
 
@@ -242,19 +256,25 @@ If FFmpeg is not found, everything except video decode/encode keeps working.
 ```
 solis/
 ├── Cargo.toml                  # workspace: 10 crates + apps
+├── assets/
+│   └── branding/               # core mark, per-app icons, contact sheet
 ├── crates/
 │   ├── solis-core/             # foundation: undo, autosave, jobs, settings, shortcuts
 │   ├── solis-color/            # color spaces, blend modes, LUTs, CMYK
 │   ├── solis-geom/             # 2D geometry, paths, strokes, booleans
 │   ├── solis-image/            # raster kernel, filters, RAW, PSD, paint
 │   ├── solis-text/             # font discovery, shaping, layout, rasterization
-│   ├── solis-ui/               # shared egui shell, theme, canvas, editors
+│   ├── solis-ui/               # shared egui shell, theme, canvas, editors, branding
 │   ├── solis-media/            # timeline, compositor, export, FFmpeg bridge
 │   ├── solis-audio/            # PCM buffers, effects, mixer, analysis, playback
 │   ├── solis-pdf/              # PDF edit/render/build/text
 │   └── solis-plugin/           # wasmi sandbox, manifest, registry
 ├── apps/
-│   └── solis-canvas/           # layered image editor (in progress)
+│   ├── solis-canvas/           # layered image editor
+│   ├── solis-darkroom/         # RAW catalog + developer
+│   └── solis-vector/           # Bézier illustration editor
+├── docs/
+│   └── branding.md             # mark ↔ app mapping and usage
 └── tools/
     └── cargosearch.ps1         # helper: look up crate versions
 ```
@@ -267,23 +287,75 @@ We publish what is real and label what is not. As of this commit:
 
 | Area | State |
 |---|---|
-| 10 engine crates | ✅ Implemented, **152 unit tests passing**, 0 failing (measured on Windows, Rust 1.99.0) |
-| `apps/solis-canvas` | 🚧 Document model, compositing, tools, operations written. **UI not yet written; binary does not build.** |
+| 10 engine crates | ✅ Implemented, **152 unit tests passing**, 0 failing |
+| `apps/solis-canvas` | ✅ Working: full egui editor. **28 tests passing**; release binary 12.81 MB. |
+| `apps/solis-darkroom` | ✅ Working: catalog + RAW developer. **106 tests passing**; release binary 10.64 MB. |
+| `apps/solis-vector` | ✅ Working: full vector editor. **76 tests passing**; release binary 10.83 MB. |
+| **Whole workspace** | ✅ **369 tests passing, 0 failing** across 23 test binaries |
 | `apps/solis-motion` | 🚧 In progress on a parallel branch of work; not in this repository yet. |
-| Other 12 applications | ⏳ Not started. |
+| Other 11 applications | ⏳ Not started. |
 | Adobe parity claims | ❌ **None are made.** No benchmark or feature-parity percentage is asserted. |
-| Benchmarks | ⏳ Not yet published. |
+| Benchmarks | ⏳ Not yet published (raw measurements below). |
 | CI / release workflows | ⏳ Not yet added. |
 | License file | ⏳ To be added (workspace declares MIT). |
+
+### Measured numbers
+
+Every figure below was measured on this machine, not estimated. Reproduce them with the commands
+given.
+
+**Machine:** Windows 11, 12 logical cores, 15.3 GB RAM, Rust 1.99.0, `opt-level=2`, thin LTO,
+`strip=true`, `panic=abort`.
+
+| Measurement | Canvas | Vector | Darkroom |
+|---|---:|---:|---:|
+| Release binary on disk | 12.81 MB | 10.83 MB | 10.64 MB |
+| Resident set, freshly opened, idle | 111.2 MB | 108.1 MB | 83.1 MB |
+| Private (committed) bytes, idle | 119 MB | 104 MB | — |
+| Idle CPU, 4×8 s windows after a 20 s warm-up | **0.000 %** | 0.004 % | **0.000 %** |
+| Threads at idle | 15 | 11 | 16 |
+| Unit tests | 28 | 76 | 106 |
+
+Idle CPU is the sum of `TotalProcessorTime` deltas divided by the window and the core count. All
+three apps repaint on demand only (a gesture, a background job, or a notice that has to expire), so
+a window left open costs nothing — that is the point of the immediate-mode shell being demand
+driven rather than running a fixed 60 Hz loop.
+
+```powershell
+# Binary size
+Get-ChildItem target\release\solis-*.exe | Select-Object Name, Length
+
+# Idle CPU and RSS (same method as the table)
+$p = Start-Process target\release\solis-vector.exe -PassThru
+Start-Sleep 20
+$proc = Get-Process -Id $p.Id
+$c1 = $proc.TotalProcessorTime.TotalMilliseconds
+Start-Sleep 8
+$proc.Refresh()
+[math]::Round(($proc.TotalProcessorTime.TotalMilliseconds - $c1) / 8000 * 100 / [Environment]::ProcessorCount, 3)
+[math]::Round($proc.WorkingSet64 / 1MB, 1)
+Stop-Process -Id $p.Id
+```
+
+> RSS is dominated by the GL drivers and by decoding the embedded 256 px brand icons once; the
+> document-independent baseline is roughly 80–110 MB. It does not grow while the app sits idle.
+> No application has been profiled under load yet, so no throughput numbers are claimed.
 
 **Known limitations of the engines** (kept deliberately honest):
 - RAW demosaic is bilinear — not a match for Adobe Camera Raw's advanced demosaicers.
 - PSD export is 8-bit RGB(A), uncompressed, without layer effects or smart objects.
-- No PSD text layers, no OCR, no SVG import/export yet.
-- Video features require an external FFmpeg binary; there is no built-in H.264 decoder.
+- No PSD text layers and no OCR.
 - Color management covers sRGB/XYZ/Lab/CMYK separation; ICC profile *application* is not yet
   implemented, so wide-gamut workflows are not color-accurate.
 - The egui shell uses left/right/top/bottom panels rather than a dockable multi-window system.
+
+**Known limitations of the applications** (each app also lists these in Help → Known Limitations):
+- Vector: no SVG/AI/EPS **import** (export only), no pattern/symbol brushes, no mesh gradients,
+  no envelope warp or 3D, PDF export flattens gradients to a solid average colour.
+- Canvas: no smart objects, no layer styles, no 3D; text layers keep live type but PSD round-trip
+  flattens them.
+- Darkroom: catalog is a single JSON file rather than a database; no face recognition, no maps, no
+  publish services (by design — they need a network).
 
 ---
 

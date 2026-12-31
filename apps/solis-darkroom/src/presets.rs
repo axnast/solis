@@ -311,6 +311,9 @@ impl PresetStore {
         v
     }
 
+    /// Look up a preset by name (case-insensitive), built-ins and user presets alike.
+    ///
+    /// The dialog uses this to warn before a user preset shadows a built-in name.
     pub fn find(&self, name: &str) -> Option<Preset> {
         self.all().into_iter().find(|p| p.name.eq_ignore_ascii_case(name.trim()))
     }

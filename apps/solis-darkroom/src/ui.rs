@@ -90,19 +90,28 @@ impl DarkroomApp {
             import_worker: None,
             show_limitations: false,
         };
-        app.pump();
+        app.pump(&cc.egui_ctx);
         app
     }
 
     // ------------------------------------------------------------- housekeeping
 
     /// Poll workers, then make sure the proof the UI needs has been requested.
-    fn pump(&mut self) {
+    ///
+    /// Background work reports progress through a channel, so the window only
+    /// needs to repaint while something is actually in flight. This keeps the
+    /// app at 0% CPU when idle instead of burning a frame every 16 ms.
+    fn pump(&mut self, ctx: &egui::Context) {
+        let mut busy = false;
         if let Some(worker) = self.state.worker.as_mut() {
             let n = worker.poll(&mut self.state.cache);
             if n > 0 {
                 self.textures.prune(&self.state.cache);
             }
+            busy |= worker.is_busy();
+        }
+        if self.state.export_worker.is_some() || self.import_worker.is_some() {
+            busy = true;
         }
         if let Some(w) = self.state.export_worker.as_mut() {
             if let Some(summary) = w.poll() {
@@ -125,42 +134,70 @@ impl DarkroomApp {
             self.state.import_done = iw.done;
             self.state.import_total = iw.total;
             if let Some(files) = iw.poll() {
-                let mut added = 0;
-                let mut failed = 0;
-                let mut duplicates = 0;
+                // The worker already read metadata; the catalog side inserts and
+                // deduplicates. Unreadable files are still recorded (empty metadata) so
+                // the user can see them and subsequently repair or remove them.
+                use crate::catalog::path_key;
+                use std::collections::HashMap;
+
+                let scan_errors = iw.scan_errors.clone();
+                let mut metas: HashMap<String, (crate::catalog::CaptureMeta, bool)> = HashMap::new();
+                let mut paths = Vec::with_capacity(files.len());
+                let mut unreadable = 0usize;
+                let mut scanned_bytes = 0u64;
                 for f in files {
-                    match f.meta {
-                        Ok(meta) => {
-                            if self.state.catalog.import_file(&f.path, meta, f.bytes).is_some() {
-                                added += 1;
-                            } else {
-                                duplicates += 1;
-                            }
-                        }
-                        Err(_) => {
-                            // Files we cannot even probe are still recorded so the user
-                            // can see them marked as missing/unreadable.
-                            if self.state.catalog.import_file(&f.path, Default::default(), f.bytes).is_some() {
-                                added += 1;
-                            } else {
-                                duplicates += 1;
-                            }
-                            failed += 1;
-                        }
+                    let readable = f.meta.is_ok();
+                    if !readable {
+                        unreadable += 1;
                     }
+                    scanned_bytes += f.bytes;
+                    let meta = f.meta.unwrap_or_default();
+                    metas.insert(path_key(&f.path), (meta, readable));
+                    paths.push(f.path);
                 }
+                let report = self.state.catalog.import_paths(paths, |p| {
+                    Ok(metas.get(&path_key(p)).map(|(m, _)| m.clone()).unwrap_or_default())
+                });
+                // Only count unreadable files that actually made it into the catalog.
+                let unreadable = report
+                    .new_ids
+                    .iter()
+                    .filter(|id| {
+                        self.state
+                            .catalog
+                            .get(**id)
+                            .map(|p| !metas.get(&path_key(&p.path)).map(|(_, r)| *r).unwrap_or(true))
+                            .unwrap_or(false)
+                    })
+                    .count()
+                    .min(unreadable);
+
                 self.state.catalog_dirty = true;
                 self.state.importing = false;
                 self.import_worker = None;
                 self.state.refresh_visible();
-                self.state.status = format!("Import: {added} added, {duplicates} duplicate(s), {failed} unreadable");
-                self.state.notice = Some((format!("Imported {added} photo(s)"), added > 0));
+                self.state.status = format!(
+                    "Import: {} added, {} duplicate(s), {unreadable} unreadable, {} path error(s) — scanned {}",
+                    report.added,
+                    report.duplicates,
+                    scan_errors.len(),
+                    format_bytes(scanned_bytes)
+                );
+                if let Some(first) = scan_errors.first() {
+                    self.state.notice = Some((format!("Import: {first}"), false));
+                } else {
+                    self.state.notice = Some((format!("Imported {} photo(s)", report.added), report.added > 0));
+                }
                 self.save_catalog_quiet();
             }
         }
         self.request_current_proof();
         if self.state.catalog_dirty && now_ms().saturating_sub(self.state.last_save_ms) > 15_000 {
             self.save_catalog_quiet();
+        }
+        if busy {
+            // Poll again shortly; a worker is producing results.
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
     }
 
@@ -277,6 +314,41 @@ impl DarkroomApp {
         self.state.status = mode.into();
     }
 
+    /// Open a catalog file the user picks, replacing the in-memory catalog.
+    ///
+    /// A failed load leaves the current catalog untouched and reports the error.
+    fn open_catalog_dialog(&mut self) {
+        let Some(p) = rfd::FileDialog::new()
+            .set_title("Open catalog")
+            .add_filter("JSON", &["json"])
+            .pick_file()
+        else {
+            return;
+        };
+        match Catalog::load_from(&p) {
+            Ok(c) => {
+                let n = c.len();
+                let missing = c.photos.iter().filter(|p| p.missing).count();
+                self.state.catalog = c;
+                self.catalog_path = p.clone();
+                self.state.cache.clear();
+                self.state.current = None;
+                self.state.selection.clear();
+                self.state.anchor = None;
+                self.state.refresh_visible();
+                self.state.prefs.last_catalog = Some(p.clone());
+                self.save_prefs();
+                self.state.status = format!("Opened {} ({n} photo(s))", p.display());
+                if missing > 0 {
+                    self.state.notice = Some((format!("{missing} record(s) point at missing files"), false));
+                } else {
+                    self.state.notice = Some((format!("Opened catalog with {n} photo(s)"), true));
+                }
+            }
+            Err(e) => self.state.notice = Some((format!("Open failed: {e}"), false)),
+        }
+    }
+
     /// Start over with an empty catalog saved to a file the user picks.
     ///
     /// Nothing is destroyed implicitly: the previous catalog file is never overwritten
@@ -345,7 +417,8 @@ impl DarkroomApp {
         }
         match action {
             ShellAction::New => self.new_catalog(),
-            ShellAction::Open => self.import_folder_dialog(),
+            // "Open…" opens a saved *catalog*; importing photos is Import (Ctrl+I).
+            ShellAction::Open => self.open_catalog_dialog(),
             ShellAction::Save => self.save_catalog(),
             ShellAction::SaveAs => {
                 if let Some(p) = rfd::FileDialog::new().set_title("Save catalog as").add_filter("JSON", &["json"]).set_file_name("catalog.json").save_file() {
@@ -398,23 +471,7 @@ impl DarkroomApp {
                 self.state.refresh_visible();
                 self.state.notice = Some((format!("{n} photo(s) newly marked missing"), n == 0));
             }
-            "catalog.open" => {
-                if let Some(p) = rfd::FileDialog::new().set_title("Open catalog").add_filter("JSON", &["json"]).pick_file() {
-                    match Catalog::load_from(&p) {
-                        Ok(c) => {
-                            let n = c.len();
-                            self.state.catalog = c;
-                            self.catalog_path = p;
-                            self.state.cache.clear();
-                            self.state.current = None;
-                            self.state.selection.clear();
-                            self.state.refresh_visible();
-                            self.state.status = format!("Opened catalog with {n} photo(s)");
-                        }
-                        Err(e) => self.state.notice = Some((format!("Open failed: {e}"), false)),
-                    }
-                }
-            }
+            "catalog.open" => self.open_catalog_dialog(),
             "catalog.new" => self.new_catalog(),
             "photo.virtual_copy" => {
                 self.state.create_virtual_copy();
@@ -610,8 +667,7 @@ impl Chrome {
 impl eframe::App for DarkroomApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        ctx.request_repaint_after(std::time::Duration::from_millis(16));
-        self.pump();
+        self.pump(&ctx);
         self.handle_drop(&ctx);
 
         // Menus and global shortcuts.
@@ -656,6 +712,29 @@ impl eframe::App for DarkroomApp {
         crate::dialogs::show_all(self, &ctx);
         self.shell.windows(&ctx);
     }
+
+    /// Flush pending work and stop the worker thread when the window closes.
+    ///
+    /// This is the only place the proof worker is joined: dropping the app without
+    /// it would also stop the thread (the `Drop` impl sends `Shutdown`), but joining
+    /// here means an in-flight proof is not abandoned mid-write and the catalog is
+    /// saved before the process exits.
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Drain anything still in flight so no finished proof is thrown away, then
+        // persist and stop the worker.
+        if let Some(worker) = self.state.worker.as_mut() {
+            if worker.poll(&mut self.state.cache) > 0 {
+                self.textures.prune(&self.state.cache);
+            }
+        }
+        if self.state.catalog_dirty {
+            self.save_catalog_quiet();
+        }
+        self.save_prefs();
+        if let Some(worker) = self.state.worker.as_mut() {
+            worker.shutdown();
+        }
+    }
 }
 
 /// Rich status bar: selection counts, proof state, export progress.
@@ -685,10 +764,15 @@ impl DarkroomApp {
             ));
             ui.separator();
             ui.label(format!(
-                "cache {} · {:.0}% hit",
+                "cache {} · {} proof(s) · {:.0}% hit",
                 format_bytes(self.state.cache.bytes() as u64),
+                self.state.cache.len(),
                 self.state.cache.hit_rate() * 100.0
             ));
+            if let Some(msg) = &self.shell.last_unavailable {
+                ui.separator();
+                ui.label(egui::RichText::new(msg).color(Chrome::STAR).size(11.0));
+            }
             if let Some(w) = self.state.worker.as_ref() {
                 let pending = w.pending_count();
                 if pending > 0 {

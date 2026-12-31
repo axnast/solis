@@ -980,6 +980,16 @@ impl VectorApp {
         if let Some(p) = dropped {
             self.open_file(&p);
         }
+        // A transient notice (undo, snap hint, error) needs a couple of frames
+        // to appear and then expire, but nothing here justifies a permanent
+        // 60 Hz repaint. Ask for a wake-up only while something is in flight:
+        // an active gesture, a pending fit, or a notice that will time out.
+        let animating = !matches!(self.state.gesture, crate::state::Gesture::None)
+            || self.state.fit_pending
+            || self.state.notice_visible().is_some();
+        if animating {
+            ctx.request_repaint_after(std::time::Duration::from_millis(16));
+        }
     }
 }
 
@@ -1100,7 +1110,6 @@ impl eframe::App for VectorApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.begin_frame(&ctx);
-        ctx.request_repaint_after(std::time::Duration::from_millis(16));
 
         let mut action: Option<ShellAction> = self.shell.poll_shortcuts(&ctx);
         egui::Panel::top("vec-menubar").show(ui, |ui| {

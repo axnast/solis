@@ -351,6 +351,11 @@ impl PreviewWorker {
         self.pending.lock().map(|p| p.len()).unwrap_or(0)
     }
 
+    /// True while proofs are queued or in flight — the UI should keep polling.
+    pub fn is_busy(&self) -> bool {
+        self.pending_count() > 0
+    }
+
     /// Stop the worker thread (called on app exit).
     pub fn shutdown(&mut self) {
         if let Some(tx) = self.tx.take() {

@@ -429,12 +429,23 @@ impl DarkroomState {
     }
 
     /// Lightroom's "Sync settings": copy from the current photo to the selection.
+    ///
+    /// Photos that already match the source are skipped, so the status message
+    /// reports the number of records that actually changed.
     pub fn sync_to_selection(&mut self) -> usize {
         let Some(src) = self.current else { return 0 };
-        let targets = self.target_ids();
+        let targets: Vec<u64> = self
+            .target_ids()
+            .into_iter()
+            .filter(|id| *id != src && !self.catalog.developers_equal(src, *id))
+            .collect();
         let n = self.catalog.sync_develop(src, &targets);
-        self.catalog_dirty = true;
-        self.status = format!("Synced settings from {src} to {n} photo(s)");
+        self.catalog_dirty |= n > 0;
+        self.status = if n == 0 {
+            "Sync: the selection already matches the current photo".to_string()
+        } else {
+            format!("Synced settings from {src} to {n} photo(s)")
+        };
         n
     }
 
@@ -473,7 +484,7 @@ impl DarkroomState {
             self.cache.purge_photo(id);
         }
         let n = self.catalog.remove_many(&ids);
-        self.catalog_dirty = true;
+        self.catalog_dirty |= n > 0;
         self.current = None;
         self.selection.clear();
         self.refresh_visible();

@@ -215,8 +215,16 @@ pub fn collect_items(catalog: &Catalog, ids: &[u64]) -> Vec<ExportItem> {
     out
 }
 
-/// Run an export synchronously. Used by tests and by the background worker.
-pub fn run_export<F: FnMut(usize, usize)>(items: &[ExportItem], opts: &ExportSettings, mut progress: F) -> ExportSummary {
+/// Run an export synchronously.
+///
+/// `progress(done, total)` is also the cancellation point: return `false` to stop
+/// the run early. The background worker and the tests share this one implementation
+/// so both exercise exactly the same file-writing path.
+pub fn run_export<F: FnMut(usize, usize) -> bool>(
+    items: &[ExportItem],
+    opts: &ExportSettings,
+    mut progress: F,
+) -> ExportSummary {
     let opts = opts.sanitized();
     let mut summary = ExportSummary::default();
     let total = items.len();
@@ -231,7 +239,11 @@ pub fn run_export<F: FnMut(usize, usize)>(items: &[ExportItem], opts: &ExportSet
         return summary;
     }
     for (i, item) in items.iter().enumerate() {
-        progress(i, total);
+        if !progress(i, total) {
+            summary.failed += total - i;
+            summary.errors.push(format!("cancelled after {i} of {total} file(s)"));
+            return summary;
+        }
         let stem = render_filename(&opts.filename_pattern, &item.stem, i + 1, item.rating);
         let out_path = unique_output_path(&opts.output_dir, &stem, opts.format.extension(), opts.overwrite);
         match render_export(&item.path, &item.settings, &opts) {
@@ -282,47 +294,15 @@ impl ExportWorker {
         let cancel_thread = cancel.clone();
         let total = items.len();
         let _ = std::thread::Builder::new().name("solis-darkroom-export".into()).spawn(move || {
-            let opts_s = opts.sanitized();
-            let mut summary = ExportSummary::default();
-            let mut items = items;
-            let mut i = 0;
-            let _ = std::fs::create_dir_all(&opts_s.output_dir).or_else(|e| {
-                Err(std::io::Error::new(e.kind(), format!("{}: {e}", opts_s.output_dir.display())))
+            let mut reported = 0usize;
+            let summary = run_export(&items, &opts, |done, total| {
+                if done != reported {
+                    reported = done;
+                    let _ = tx.send(ExportEvent::Progress { done, total });
+                }
+                !cancel_thread.lock().map(|c| *c).unwrap_or(false)
             });
-            while i < items.len() {
-                if cancel_thread.lock().map(|c| *c).unwrap_or(false) {
-                    summary.errors.push("cancelled".to_string());
-                    break;
-                }
-                let _ = tx.send(ExportEvent::Progress { done: i, total });
-                let item = items.remove(0);
-                let stem = render_filename(&opts_s.filename_pattern, &item.stem, i + 1, item.rating);
-                let out_path = unique_output_path(&opts_s.output_dir, &stem, opts_s.format.extension(), opts_s.overwrite);
-                match render_export(&item.path, &item.settings, &opts_s) {
-                    Ok((bytes, (w, h))) => match std::fs::write(&out_path, &bytes) {
-                        Ok(()) => {
-                            summary.succeeded += 1;
-                            summary.total_bytes += bytes.len() as u64;
-                            summary.outputs.push(out_path);
-                            let _ = (w, h);
-                        }
-                        Err(e) => {
-                            summary.failed += 1;
-                            if summary.errors.len() < 20 {
-                                summary.errors.push(format!("{}: {e}", out_path.display()));
-                            }
-                        }
-                    },
-                    Err(e) => {
-                        summary.failed += 1;
-                        if summary.errors.len() < 20 {
-                            summary.errors.push(format!("{}: {e}", item.path.display()));
-                        }
-                    }
-                }
-                i += 1;
-            }
-            let _ = tx.send(ExportEvent::Progress { done: i, total });
+            let _ = tx.send(ExportEvent::Progress { done: summary.succeeded, total });
             let _ = tx.send(ExportEvent::Finished(Box::new(summary)));
         });
         Self { rx, cancel, done: 0, total, finished: false }
@@ -470,7 +450,10 @@ mod tests {
             overwrite: true,
         };
         let mut ticks = Vec::new();
-        let summary = run_export(&items, &opts, |done, total| ticks.push((done, total)));
+        let summary = run_export(&items, &opts, |done, total| {
+            ticks.push((done, total));
+            true
+        });
         assert_eq!(summary.succeeded, 2, "errors: {:?}", summary.errors);
         assert_eq!(summary.failed, 0);
         assert_eq!(ticks.first(), Some(&(0, 2)));
@@ -505,7 +488,7 @@ mod tests {
         for fmt in [ExportFormat::Jpeg, ExportFormat::Tiff] {
             let out_dir = dir.join(fmt.extension());
             let opts = ExportSettings { format: fmt, output_dir: out_dir.clone(), overwrite: true, quality: 80, ..Default::default() };
-            let summary = run_export(&items, &opts, |_, _| {});
+            let summary = run_export(&items, &opts, |_, _| true);
             assert_eq!(summary.succeeded, 1, "{:?} errors: {:?}", fmt, summary.errors);
             let p = out_dir.join(format!("pic-1.{}", fmt.extension()));
             assert!(p.exists());
@@ -526,10 +509,39 @@ mod tests {
         let b = catalog.import_file(&dir.join("gone.png"), Default::default(), 0).unwrap();
         let items = collect_items(&catalog, &[a, b]);
         let opts = ExportSettings { format: ExportFormat::Png, output_dir: dir.join("out"), overwrite: true, ..Default::default() };
-        let summary = run_export(&items, &opts, |_, _| {});
+        let summary = run_export(&items, &opts, |_, _| true);
         assert_eq!(summary.succeeded, 1);
         assert_eq!(summary.failed, 1);
         assert_eq!(summary.errors.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn run_export_stops_when_the_caller_cancels() {
+        let dir = temp_dir("cancel");
+        let mut items = Vec::new();
+        for i in 0..4 {
+            let p = dir.join(format!("c{i}.png"));
+            codec::save(&Surface::filled(16, 16, Rgba8::WHITE), &p, 100).unwrap();
+            items.push(ExportItem {
+                path: p,
+                stem: format!("c{i}"),
+                rating: 0,
+                settings: DevelopSettings::default(),
+            });
+        }
+        let opts = ExportSettings { format: ExportFormat::Png, output_dir: dir.join("out"), overwrite: true, ..Default::default() };
+        let mut calls = 0;
+        let summary = run_export(&items, &opts, |done, _total| {
+            calls += 1;
+            // Allow the first file, then stop.
+            done == 0
+        });
+        assert_eq!(summary.succeeded, 1, "only the file before the cancel is written");
+        assert_eq!(summary.failed, 3, "the remaining files are reported as not exported");
+        assert!(summary.errors.iter().any(|e| e.contains("cancelled")), "errors: {:?}", summary.errors);
+        assert_eq!(calls, 2);
+        assert_eq!(std::fs::read_dir(dir.join("out")).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -541,7 +553,7 @@ mod tests {
             rating: 0,
             settings: DevelopSettings::default(),
         }];
-        let summary = run_export(&items, &ExportSettings::default(), |_, _| {});
+        let summary = run_export(&items, &ExportSettings::default(), |_, _| true);
         assert_eq!(summary.succeeded, 0);
         assert_eq!(summary.failed, 1);
         assert!(summary.errors[0].contains("no output folder"));
