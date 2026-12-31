@@ -6,7 +6,13 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod canvas_ui;
+mod dialogs;
 mod doc;
+mod ops;
+mod panels;
+mod state;
+mod tools;
 mod ui;
 
 use solis_core::settings::config_dir;

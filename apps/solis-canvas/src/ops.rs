@@ -16,22 +16,21 @@ use solis_text::TextStyle;
 /// cannot be painted (text, shape, adjustment) or are locked/hidden.
 pub fn active_raster_mut(doc: &mut Document) -> Option<&mut Surface> {
     let idx = doc.active_layer.min(doc.layers.len().saturating_sub(1));
+    let dims = (doc.width, doc.height);
     let layer = doc.layers.get_mut(idx)?;
     if layer.locked {
         return None;
     }
+    let promote = matches!(layer.kind, LayerKind::Solid(_));
+    if promote {
+        let LayerKind::Solid(color) = layer.kind else {
+            return None;
+        };
+        let surf = Surface::filled(dims.0, dims.1, color);
+        layer.kind = LayerKind::Raster(PixBuf::new(surf));
+    }
     match &mut layer.kind {
         LayerKind::Raster(p) => Some(p.make_mut()),
-        LayerKind::Solid(c) => {
-            let color = *c;
-            let surf = Surface::filled(doc.width, doc.height, color);
-            layer.kind = LayerKind::Raster(PixBuf::new(surf));
-            if let LayerKind::Raster(p) = &mut layer.kind {
-                Some(p.make_mut())
-            } else {
-                None
-            }
-        }
         _ => None,
     }
 }

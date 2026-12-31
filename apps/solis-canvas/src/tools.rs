@@ -32,7 +32,7 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Tool; 20] = [
+    pub const ALL: [Tool; 21] = [
         Tool::Move,
         Tool::RectSelect,
         Tool::EllipseSelect,
@@ -53,6 +53,7 @@ impl Tool {
         Tool::ShapeLine,
         Tool::Pen,
         Tool::Hand,
+        Tool::Zoom,
     ];
 
     pub fn glyph(self) -> &'static str {
@@ -77,6 +78,7 @@ impl Tool {
             Tool::ShapeLine => "╱",
             Tool::Pen => "✒",
             Tool::Hand => "✋",
+            Tool::Zoom => "🔍",
         }
     }
 
@@ -102,6 +104,7 @@ impl Tool {
             Tool::ShapeLine => "Line",
             Tool::Pen => "Pen",
             Tool::Hand => "Hand",
+            Tool::Zoom => "Zoom",
         }
     }
 
@@ -127,6 +130,7 @@ impl Tool {
             Tool::ShapeLine => "Shift+U",
             Tool::Pen => "P",
             Tool::Hand => "H",
+            Tool::Zoom => "Z",
         })
     }
 

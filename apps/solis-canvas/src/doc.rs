@@ -760,8 +760,13 @@ mod tests {
         let mut cache = GlyphCache::new(64);
         let out = d.composite(None, &mut cache, 1.0);
         let c = out.get(1, 1);
-        // Group is half transparent; the top green layer wins inside the group.
-        assert!(c.g > 180 && c.g < 200, "g={}", c.g);
+        // The group is composited once at 50% over white, so the green member wins
+        // inside the group (g stays 255) while the white base shows through at half
+        // strength in red and blue. Applying group opacity per member would instead
+        // leave g around 191 and r around 127 after two half-strength blends.
+        assert_eq!(c.g, 255, "g={}", c.g);
+        assert!(c.r > 120 && c.r < 135, "r={}", c.r);
+        assert!(c.b > 120 && c.b < 135, "b={}", c.b);
     }
 
     #[test]
