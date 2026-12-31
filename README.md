@@ -97,9 +97,9 @@ program with its own document model, undo/redo, autosave and offline user guide.
 
 | Application | Role | Status |
 |---|---|---|
-| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **48 tests passing** (incl. end-to-end headless UI + file I/O tests); release binary builds. |
+| **Solis Canvas** | Layered raster image editor (Photoshop-class) | ✅ **Working** — layered document, 21 tools, 19 blend modes, masks/groups/clipping, adjustment layers, selections, 15 filters, PSD import/export, RAW develop, plugin manager, autosave. **53 tests passing** (incl. end-to-end headless UI + file I/O tests); release binary builds. |
 | **Solis Darkroom** | RAW photo development (Lightroom-class) | ✅ **Working** — persistent catalog, non-destructive develop stack (basic/curve/split-tone/HSL/detail/crop), presets, batch export, bounded proof cache, before/after view. **115 tests passing** (incl. end-to-end headless UI + catalog-on-disk tests). |
-| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **87 tests passing** (incl. end-to-end headless UI + export tests); release binary builds. |
+| **Solis Vector** | Vector illustration (Illustrator-class) | ✅ **Working** — Bézier document model, 7 live shapes, Pathfinder booleans, outline stroke, 8 vector brushes, pen/anchor editing, text on path, SVG + vector PDF + raster export. **92 tests passing** (incl. end-to-end headless UI + export tests); release binary builds. |
 | **Solis Motion** | Non-linear video editor (Premiere-class) | ⏳ **Not started** — the `solis-media` timeline, compositor and FFmpeg bridge exist as tested library code, but no Motion application exists yet. |
 | **Solis Press** | Page layout (InDesign-class) | ⏳ Planned |
 | **Solis Bridge** | Asset browser (Bridge-class) | ⏳ Planned |
@@ -223,7 +223,7 @@ cargo test --workspace
 cargo build --release -p solis-canvas -p solis-darkroom -p solis-vector
 ```
 
-`cargo test --workspace` currently reports **419 tests passing, 0 failing** across 25 test binaries.
+`cargo test --workspace` currently reports **424 tests passing, 0 failing** across 25 test binaries.
 
 Binaries land in `target/release/`:
 
@@ -288,11 +288,11 @@ We publish what is real and label what is not. As of this commit:
 | Area | State |
 |---|---|
 | 10 engine crates | ✅ Implemented, **169 tests passing**, 0 failing |
-| `apps/solis-canvas` | ⚠️ **Alpha** — layered editor with 21 tools, 19 blend modes, masks, adjustment layers, filters, PSD import/export. **48 tests passing**, including end-to-end headless UI tests. |
+| `apps/solis-canvas` | ⚠️ **Alpha** — layered editor with 21 tools, 19 blend modes, masks, adjustment layers, filters, PSD import/export. **53 tests passing**, including end-to-end headless UI tests. |
 | `apps/solis-darkroom` | ⚠️ **Alpha** — catalog + non-destructive RAW developer, presets, batch export. **115 tests passing**, including end-to-end headless UI tests. |
-| `apps/solis-vector` | ⚠️ **Alpha** — Bézier illustration, live shapes, Pathfinder, text on path, SVG/PDF/raster export. **87 tests passing**, including end-to-end headless UI tests. |
+| `apps/solis-vector` | ⚠️ **Alpha** — Bézier illustration, live shapes, Pathfinder, text on path, SVG/PDF/raster export. **92 tests passing**, including end-to-end headless UI tests. |
 | `solis-media` / `solis-audio` | ⚠️ Library-only: tested end-to-end (real H.264 MP4 verified by ffprobe, real WAV that decodes back), but **no application uses them yet**. |
-| **Whole workspace** | ✅ **419 tests passing, 0 failing** across 25 test binaries |
+| **Whole workspace** | ✅ **424 tests passing, 0 failing** across 25 test binaries |
 | Other 12 applications | ⏳ Not started. No `apps/` directory exists for them yet. |
 | Adobe parity claims | ❌ **None are made.** No benchmark or feature-parity percentage is asserted. |
 | Benchmarks | ⚠️ Only the idle/resource figures below are measured. No throughput or load benchmark exists yet. |
@@ -331,7 +331,7 @@ given.
 | Private (committed) bytes, idle | 119 MB | 104 MB | — |
 | Idle CPU, 4×8 s windows after a 20 s warm-up | **0.000 %** | 0.004 % | **0.000 %** |
 | Threads at idle | 15 | 11 | 16 |
-| Unit + end-to-end tests | 48 | 87 | 115 |
+| Unit + end-to-end tests | 53 | 92 | 115 |
 
 Idle CPU is the sum of `TotalProcessorTime` deltas divided by the window and the core count. All
 three apps repaint on demand only (a gesture, a background job, or a notice that has to expire), so

@@ -49,6 +49,12 @@ fn run(app: &mut CanvasApp, ctx: &egui::Context, n: usize, events: Vec<egui::Eve
     }
 }
 
+/// One frame carrying a single batch of events (for multi-frame gestures).
+fn step_events(app: &mut CanvasApp, ctx: &egui::Context, events: Vec<egui::Event>) {
+    let input = raw_input(events);
+    let mut out = ctx.run_ui(input, |ui| app.frame_ui(ui));
+    out.textures_delta.clear();
+}
 fn pixel(app: &CanvasApp, x: u32, y: u32) -> Rgba8 {
     match &app.host.doc.layers[app.host.doc.active_layer].kind {
         crate::doc::LayerKind::Raster(buf) => buf.surface().get(x, y),
@@ -176,6 +182,183 @@ fn brush_click_records_undo_history() {
     assert!(
         a.host.dirty || a.host.undo.can_undo(),
         "painting did not mark the document dirty or push undo history"
+    );
+}
+
+/// Click at a document point through the real canvas input path.
+fn click_doc(a: &mut CanvasApp, ctx: &egui::Context, x: f32, y: f32) {
+    let view = a.canvas.viewport_rect();
+    let p = a
+        .canvas
+        .doc_to_screen(egui::pos2(x, y), view, a.host.doc.width, a.host.doc.height);
+    run(
+        a,
+        ctx,
+        3,
+        vec![
+            egui::Event::PointerMoved(p),
+            egui::Event::PointerButton {
+                pos: p,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Default::default(),
+            },
+            egui::Event::PointerButton {
+                pos: p,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: Default::default(),
+            },
+        ],
+    );
+}
+
+#[test]
+fn bucket_fill_floods_the_layer() {
+    let (ctx, mut a) = app();
+    run(&mut a, &ctx, 2, Vec::new());
+    a.state.fit_pending = true;
+    run(&mut a, &ctx, 1, Vec::new());
+    a.state.tool = Tool::Fill;
+    a.state.brush.color = Rgba8::new(0, 200, 0, 255);
+    a.prefs.wand_tolerance = 32.0;
+    click_doc(&mut a, &ctx, 300.0, 300.0);
+    run(&mut a, &ctx, 1, Vec::new());
+    let c = pixel(&a, 300, 300);
+    assert!(
+        c.g > 150 && c.r < 80,
+        "bucket fill did not flood the clicked area (got {c:?})"
+    );
+}
+
+#[test]
+fn rectangle_selection_limits_a_fill() {
+    let (ctx, mut a) = app();
+    run(&mut a, &ctx, 2, Vec::new());
+    a.state.fit_pending = true;
+    run(&mut a, &ctx, 1, Vec::new());
+    // Drag a selection rectangle.
+    a.state.tool = Tool::RectSelect;
+    let view = a.canvas.viewport_rect();
+    let p0 = a.canvas.doc_to_screen(
+        egui::pos2(100.0, 100.0),
+        view,
+        a.host.doc.width,
+        a.host.doc.height,
+    );
+    let p1 = a.canvas.doc_to_screen(
+        egui::pos2(300.0, 300.0),
+        view,
+        a.host.doc.width,
+        a.host.doc.height,
+    );
+    step_events(&mut a, &ctx, vec![egui::Event::PointerMoved(p0)]);
+    step_events(
+        &mut a,
+        &ctx,
+        vec![egui::Event::PointerButton {
+            pos: p0,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: Default::default(),
+        }],
+    );
+    for i in 1..=4 {
+        let t = i as f32 / 4.0;
+        step_events(
+            &mut a,
+            &ctx,
+            vec![egui::Event::PointerMoved(p0 + (p1 - p0) * t)],
+        );
+    }
+    step_events(
+        &mut a,
+        &ctx,
+        vec![egui::Event::PointerButton {
+            pos: p1,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: Default::default(),
+        }],
+    );
+    run(&mut a, &ctx, 1, Vec::new());
+    assert!(
+        a.host.doc.selection.is_some(),
+        "dragging a marquee created no selection"
+    );
+
+    // Fill inside the selection: inside must change, outside must not.
+    a.state.tool = Tool::Fill;
+    a.state.brush.color = Rgba8::new(255, 0, 255, 255);
+    a.prefs.wand_tolerance = 32.0;
+    let before_out = pixel(&a, 600, 500);
+    click_doc(&mut a, &ctx, 200.0, 200.0);
+    run(&mut a, &ctx, 1, Vec::new());
+    let inside = pixel(&a, 200, 200);
+    let outside = pixel(&a, 600, 500);
+    assert!(
+        inside.r > 200 && inside.b > 200 && inside.g < 60,
+        "the fill inside the selection did not apply (got {inside:?})"
+    );
+    assert_eq!(outside, before_out, "the fill leaked outside the selection");
+}
+
+#[test]
+fn gradient_tool_writes_a_ramp() {
+    let (ctx, mut a) = app();
+    run(&mut a, &ctx, 2, Vec::new());
+    a.state.fit_pending = true;
+    run(&mut a, &ctx, 1, Vec::new());
+    a.state.tool = Tool::Gradient;
+    a.state.brush.color = Rgba8::new(0, 0, 0, 255);
+    let view = a.canvas.viewport_rect();
+    let p0 = a.canvas.doc_to_screen(
+        egui::pos2(100.0, 400.0),
+        view,
+        a.host.doc.width,
+        a.host.doc.height,
+    );
+    let p1 = a.canvas.doc_to_screen(
+        egui::pos2(900.0, 400.0),
+        view,
+        a.host.doc.width,
+        a.host.doc.height,
+    );
+    step_events(&mut a, &ctx, vec![egui::Event::PointerMoved(p0)]);
+    step_events(
+        &mut a,
+        &ctx,
+        vec![egui::Event::PointerButton {
+            pos: p0,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: Default::default(),
+        }],
+    );
+    for i in 1..=4 {
+        let t = i as f32 / 4.0;
+        step_events(
+            &mut a,
+            &ctx,
+            vec![egui::Event::PointerMoved(p0 + (p1 - p0) * t)],
+        );
+    }
+    step_events(
+        &mut a,
+        &ctx,
+        vec![egui::Event::PointerButton {
+            pos: p1,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: Default::default(),
+        }],
+    );
+    run(&mut a, &ctx, 1, Vec::new());
+    let left = pixel(&a, 120, 400);
+    let right = pixel(&a, 880, 400);
+    assert!(
+        (left.r as i32 - right.r as i32).abs() > 40,
+        "the gradient produced no ramp (left {left:?}, right {right:?})"
     );
 }
 

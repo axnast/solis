@@ -145,6 +145,90 @@ fn undo_reverts_a_drawn_object() {
 }
 
 #[test]
+fn every_drag_shape_tool_creates_an_object() {
+    // Seven live-shape tools share a drag gesture. A tool that silently draws
+    // nothing is the most likely form of "the app does not work".
+    use crate::state::Tool;
+    for tool in [
+        Tool::Rect,
+        Tool::Ellipse,
+        Tool::Polygon,
+        Tool::Star,
+        Tool::Line,
+        Tool::Spiral,
+        Tool::Arc,
+    ] {
+        let (ctx, mut a) = app();
+        run(&mut a, &ctx, 2, Vec::new());
+        a.state.tool = tool;
+        a.state.fit_pending = true;
+        run(&mut a, &ctx, 1, Vec::new());
+        let view = a.canvas.viewport_rect();
+        let (w, h) = (a.host.doc.artboard().width, a.host.doc.artboard().height);
+        let p0 = a
+            .canvas
+            .doc_to_screen(egui::pos2(w * 0.25, h * 0.25), view, w as u32, h as u32);
+        let p1 = a
+            .canvas
+            .doc_to_screen(egui::pos2(w * 0.6, h * 0.6), view, w as u32, h as u32);
+        drag(&mut a, &ctx, p0, p1);
+        assert!(
+            !a.host.doc.objects.is_empty(),
+            "the {} tool drew nothing",
+            tool.name()
+        );
+        let obj = &a.host.doc.objects[0];
+        assert!(
+            obj.bounds().w > 1.0 && obj.bounds().h > 1.0,
+            "the {} tool produced a degenerate object",
+            tool.name()
+        );
+    }
+}
+
+#[test]
+fn selecting_and_moving_changes_position_not_size() {
+    use crate::state::Tool;
+    let (ctx, mut a) = app();
+    run(&mut a, &ctx, 2, Vec::new());
+    a.state.tool = Tool::Rect;
+    a.state.fit_pending = true;
+    run(&mut a, &ctx, 1, Vec::new());
+    let view = a.canvas.viewport_rect();
+    let (w, h) = (a.host.doc.artboard().width, a.host.doc.artboard().height);
+    let p0 = a
+        .canvas
+        .doc_to_screen(egui::pos2(100.0, 100.0), view, w as u32, h as u32);
+    let p1 = a
+        .canvas
+        .doc_to_screen(egui::pos2(300.0, 250.0), view, w as u32, h as u32);
+    drag(&mut a, &ctx, p0, p1);
+    assert_eq!(a.host.doc.objects.len(), 1);
+    let before = a.host.doc.objects[0].bounds();
+
+    // Move it with the Select tool by dragging from inside the shape.
+    a.state.tool = Tool::Select;
+    run(&mut a, &ctx, 1, Vec::new());
+    let center = a.canvas.doc_to_screen(
+        egui::pos2(before.x + before.w / 2.0, before.y + before.h / 2.0),
+        view,
+        w as u32,
+        h as u32,
+    );
+    let offset = egui::vec2(60.0, 40.0);
+    drag(&mut a, &ctx, center, center + offset);
+    let after = a.host.doc.objects[0].bounds();
+    assert!(
+        (after.x - before.x).abs() > 1.0 || (after.y - before.y).abs() > 1.0,
+        "dragging a selected object did not move it (before {before:?}, after {after:?})"
+    );
+    assert!(
+        (after.w - before.w).abs() < 1.0 && (after.h - before.h).abs() < 1.0,
+        "a move changed the object's size"
+    );
+}
+
+#[test]
 fn help_is_available_offline() {
     let entries = crate::state::help_entries();
     assert!(!entries.is_empty(), "the offline user guide is empty");

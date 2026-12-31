@@ -161,8 +161,9 @@ fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
         i += 1;
         match marker {
             // Standalone markers with no length field.
-            0xD8 | 0xD9 | 0x01 | 0xD0..=0xD7 => continue,
-            0xDA | 0xD9 => return None, // start of scan: no frame header ahead
+            0xD8 | 0x01 | 0xD0..=0xD7 => continue,
+            // End of image / start of scan: no frame header ahead.
+            0xD9 | 0xDA => return None,
             _ => {}
         }
         let len = u16::from_be_bytes([*bytes.get(i)?, *bytes.get(i + 1)?]) as usize;
