@@ -4,6 +4,7 @@
 //! [`AppShell`] to get the menu bar, status bar, offline help, shortcut reference and
 //! consistent dark/light theme for free, and draw their workspace in the closure.
 
+pub mod branding;
 pub mod canvas;
 pub mod color_picker;
 pub mod curve_editor;

@@ -3,14 +3,14 @@
 use crate::path::{Path, PathVerb};
 use crate::{Point, SubPath};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LineJoin {
     Miter,
     Round,
     Bevel,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LineCap {
     Butt,
     Round,

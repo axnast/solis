@@ -34,6 +34,33 @@ impl PdfFont {
     }
 }
 
+/// One segment of a PDF path: a line or a cubic Bézier.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PathSeg {
+    pub start: (f32, f32),
+    pub c1: (f32, f32),
+    pub c2: (f32, f32),
+    pub end: (f32, f32),
+    pub kind: PathSegKind,
+    /// Close the subpath after this segment (`h` operator).
+    pub closed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathSegKind {
+    Line,
+    Cubic,
+}
+
+impl PathSeg {
+    pub fn line(start: (f32, f32), end: (f32, f32)) -> Self {
+        Self { start, c1: start, c2: end, end, kind: PathSegKind::Line, closed: false }
+    }
+    pub fn cubic(start: (f32, f32), c1: (f32, f32), c2: (f32, f32), end: (f32, f32)) -> Self {
+        Self { start, c1, c2, end, kind: PathSegKind::Cubic, closed: false }
+    }
+}
+
 /// An image placed on a page (raw RGB8 pixels, Flate-compressed).
 #[derive(Debug, Clone)]
 pub struct PdfImage {
@@ -178,6 +205,56 @@ impl PdfBuilder {
             vec![c1.0.into(), c1.1.into(), c2.0.into(), c2.1.into(), p1.0.into(), p1.1.into()],
         ));
         page.ops.push(Operation::new(if fill { "f" } else { "S" }, vec![]));
+    }
+
+    /// Append a compound path made of move/line/cubic/close segments, given in
+    /// PDF user space (origin bottom-left, y up). `fill` chooses fill vs. stroke.
+    ///
+    /// The path is emitted with the nonzero winding rule (`f`) or even-odd (`f*`)
+    /// depending on `even_odd`.
+    pub fn path(&mut self, subpaths: &[Vec<PathSeg>], fill: bool, even_odd: bool) {
+        if subpaths.is_empty() {
+            return;
+        }
+        let page = self.current();
+        for sp in subpaths {
+            let Some(first) = sp.first() else { continue };
+            let (x, y) = first.start;
+            page.ops.push(Operation::new("m", vec![x.into(), y.into()]));
+            for seg in sp {
+                match seg.kind {
+                    PathSegKind::Line => {
+                        let (ex, ey) = seg.end;
+                        page.ops.push(Operation::new("l", vec![ex.into(), ey.into()]));
+                    }
+                    PathSegKind::Cubic => {
+                        let (c1x, c1y) = seg.c1;
+                        let (c2x, c2y) = seg.c2;
+                        let (ex, ey) = seg.end;
+                        page.ops.push(Operation::new(
+                            "c",
+                            vec![
+                                c1x.into(),
+                                c1y.into(),
+                                c2x.into(),
+                                c2y.into(),
+                                ex.into(),
+                                ey.into(),
+                            ],
+                        ));
+                    }
+                }
+            }
+            if sp.last().map(|s| s.closed).unwrap_or(false) {
+                page.ops.push(Operation::new("h", vec![]));
+            }
+        }
+        let op = match (fill, even_odd) {
+            (true, true) => "f*",
+            (true, false) => "f",
+            (false, _) => "S",
+        };
+        page.ops.push(Operation::new(op, vec![]));
     }
 
     /// Approximate a circle with four Bezier segments.

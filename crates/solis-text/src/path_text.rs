@@ -12,7 +12,9 @@ pub fn run_to_path(run: &TextRun, tolerance: f32) -> Path {
         Ok(f) => f,
         Err(_) => return out,
     };
-    let scale = 1.0 / run.units_per_em;
+    // Glyph positions are in pixels; raw outlines are in font units. The scale
+    // between the two is `size / units_per_em` (see `shape_line`).
+    let scale = run.size / run.units_per_em;
     for g in &run.glyphs {
         let mut builder = PathBuilder {
             subpaths: Vec::new(),
@@ -20,7 +22,10 @@ pub fn run_to_path(run: &TextRun, tolerance: f32) -> Path {
             tol: tolerance.max(0.05),
         };
         let _ = face.outline_glyph(ttf_parser::GlyphId(g.glyph_id), &mut builder);
-        for sp in builder.subpaths {
+        // `close` does not push the contour, so flush it explicitly. Without this,
+        // glyphs whose outline is a single contour (H, T, E, ...) lose everything.
+        let contours = builder.finish();
+        for sp in contours {
             let transformed = SubPath {
                 origin: Point::new(g.x + sp.origin.x * scale, g.y - sp.origin.y * scale),
                 verbs: sp
@@ -116,6 +121,7 @@ mod tests {
             font_data: std::sync::Arc::new(Vec::new()),
             face_index: 0,
             units_per_em: 1000.0,
+            size: 10.0,
             glyphs: vec![
                 crate::layout::PositionedGlyph { glyph_id: 1, x: 0.0, y: 0.0, advance: 10.0, cluster: 0 },
                 crate::layout::PositionedGlyph { glyph_id: 2, x: 10.0, y: 0.0, advance: 10.0, cluster: 1 },

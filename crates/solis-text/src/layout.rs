@@ -14,7 +14,7 @@ pub enum TextAlign {
     Justify,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TextStyle {
     pub family: String,
     pub size: f32,
@@ -60,10 +60,17 @@ pub struct PositionedGlyph {
 }
 
 /// A shaped run of text using one font face.
+///
+/// Positions and metrics are in pixels (the requested text size); `units_per_em`
+/// stays in font units so raw glyph outlines can be scaled by `size / units_per_em`.
+#[derive(Debug, Clone)]
 pub struct TextRun {
     pub font_data: Arc<Vec<u8>>,
     pub face_index: u32,
+    /// Font units per em, for scaling raw outlines.
     pub units_per_em: f32,
+    /// Rendered size in pixels.
+    pub size: f32,
     pub glyphs: Vec<PositionedGlyph>,
     pub width: f32,
     pub height: f32,
@@ -118,6 +125,7 @@ pub fn shape_line(
         font_data,
         face_index,
         units_per_em: upem,
+        size,
         glyphs,
         width: x,
         height: max_y - min_y + (ascent - descent),

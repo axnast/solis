@@ -1,0 +1,22 @@
+[package]
+name = "solis-darkroom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Solis Darkroom — non-destructive photo catalog and RAW developer (Lightroom Classic alternative): library, ratings/flags/keywords, develop module, presets, background proofs, batch export"
+
+[[bin]]
+name = "solis-darkroom"
+path = "src/main.rs"
+
+[dependencies]
+solis-core.workspace = true
+solis-color.workspace = true
+solis-geom.workspace = true
+solis-image.workspace = true
+solis-ui.workspace = true
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "clipboard", "x11", "wayland"] }
+egui = "0.38"
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true

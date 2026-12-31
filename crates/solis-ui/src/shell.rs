@@ -69,10 +69,14 @@ impl MenuItem {
 pub struct AppShell {
     pub app_name: String,
     pub app_version: String,
+    /// Branding id for the app's mark (see [`crate::branding`]); empty = core mark.
+    pub app_id: String,
     pub theme: Theme,
     pub show_help: bool,
     pub show_shortcuts: bool,
     pub show_about: bool,
+    /// Whether the "Solis family" mark window is open.
+    pub show_family: bool,
     pub help_entries: Vec<HelpEntry>,
     pub shortcuts: ShortcutMap,
     /// App-supplied menu definitions (in addition to the standard File/Edit/View/Help).
@@ -109,10 +113,12 @@ impl AppShell {
         Self {
             app_name: app_name.to_string(),
             app_version: app_version.to_string(),
+            app_id: String::new(),
             theme: Theme::Dark,
             show_help: false,
             show_shortcuts: false,
             show_about: false,
+            show_family: false,
             help_entries: Vec::new(),
             shortcuts,
             menus: Vec::new(),
@@ -120,6 +126,12 @@ impl AppShell {
             progress: None,
             last_unavailable: None,
         }
+    }
+
+    /// Attach the app's brand mark (id without the `solis-` prefix).
+    pub fn with_brand(mut self, id: &str) -> Self {
+        self.app_id = id.to_string();
+        self
     }
 
     pub fn add_menu(&mut self, menu: MenuSpec) {
@@ -292,6 +304,9 @@ impl AppShell {
                     action = Some(ShellAction::ToggleShortcuts);
                 }
                 ui.separator();
+                if menu_item(ui, "Solis family…", "") {
+                    self.show_family = true;
+                }
                 if menu_item(ui, "About", "") {
                     self.show_about = true;
                 }
@@ -310,6 +325,9 @@ impl AppShell {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(format!("Solis {} v{}", self.app_name, self.app_version));
+                if let Some(h) = crate::branding::texture(ui.ctx(), &self.app_id) {
+                    ui.add(egui::Image::new((h.id(), egui::vec2(16.0, 16.0))));
+                }
             });
         });
     }
@@ -360,14 +378,65 @@ impl AppShell {
         if self.show_about {
             let mut open = self.show_about;
             egui::Window::new("About").open(&mut open).resizable(false).show(ctx, |ui| {
-                ui.heading(format!("Solis {}", self.app_name));
-                ui.label(format!("Version {}", self.app_version));
+                let mark = crate::branding::mark(&self.app_id);
+                ui.horizontal(|ui| {
+                    if let Some(h) = crate::branding::texture(ctx, &self.app_id) {
+                        ui.add(egui::Image::new((h.id(), egui::vec2(96.0, 96.0))));
+                    }
+                    ui.vertical(|ui| {
+                        ui.heading(format!("Solis {}", self.app_name));
+                        ui.label(format!("Version {}", self.app_version));
+                        if let Some(m) = mark {
+                            ui.label(egui::RichText::new(format!("App tag: {}", m.initials)).monospace());
+                        }
+                    });
+                });
                 ui.separator();
                 ui.label("Part of the Solis creative ecosystem.");
                 ui.label("Runs entirely offline. No accounts, telemetry or network access.");
                 ui.label("License: MIT.");
             });
             self.show_about = open;
+        }
+        if self.show_family {
+            let mut open = self.show_family;
+            egui::Window::new("Solis family")
+                .open(&mut open)
+                .default_size([520.0, 460.0])
+                .show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        if let Some(h) = crate::branding::texture(ctx, "") {
+                            ui.add(egui::Image::new((h.id(), egui::vec2(72.0, 72.0))));
+                        }
+                        ui.vertical(|ui| {
+                            ui.heading("Solis");
+                            ui.label(egui::RichText::new("One ecosystem, one design language.").weak());
+                        });
+                    });
+                    ui.separator();
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        egui::Grid::new("solis-family")
+                            .num_columns(3)
+                            .spacing([14.0, 10.0])
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for m in crate::branding::APP_MARKS {
+                                    match crate::branding::texture(ctx, m.id) {
+                                        Some(h) => {
+                                            ui.add(egui::Image::new((h.id(), egui::vec2(48.0, 48.0))));
+                                        }
+                                        None => {
+                                            ui.label("—");
+                                        }
+                                    }
+                                    ui.label(egui::RichText::new(m.name).strong());
+                                    ui.label(egui::RichText::new(m.initials).monospace().weak());
+                                    ui.end_row();
+                                }
+                            });
+                    });
+                });
+            self.show_family = open;
         }
     }
 

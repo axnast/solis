@@ -70,7 +70,7 @@ impl PathVerb {
 }
 
 /// One subpath: an explicit start point plus a run of segments, optionally closed.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct SubPath {
     /// The originating move-to point.
     pub origin: Point,
@@ -117,7 +117,7 @@ pub enum FillRule {
 }
 
 /// A path made of subpaths. All coordinates are in document units.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Path {
     pub subpaths: Vec<SubPath>,
     pub fill_rule: FillRule,

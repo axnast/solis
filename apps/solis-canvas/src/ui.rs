@@ -80,7 +80,7 @@ impl CanvasApp {
         let mut host: ProjectHost<Document> = ProjectHost::new(state::APP_NAME, DOC_EXT);
         let prefs = Prefs::from_settings(&host.settings);
         host.autosave_interval_ms = prefs.autosave_minutes as u64 * 60_000;
-        let mut shell = AppShell::new(state::APP_NAME, state::APP_VERSION);
+        let mut shell = AppShell::new(state::APP_NAME, state::APP_VERSION).with_brand("canvas");
         shell.set_help(state::help_entries());
         install_menus(&mut shell);
         Theme::Dark.apply(&cc.egui_ctx);

@@ -67,6 +67,11 @@ impl Histogram {
         self.data = HistogramData::from_surface(s, step);
     }
 
+    /// True once a surface has been sampled (max count above zero).
+    pub fn has_data(&self) -> bool {
+        self.data.max > 0
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) {
         let width = ui.available_width();
         let (rect, _resp) = ui.allocate_exact_size(egui::vec2(width, self.height), Sense::hover());

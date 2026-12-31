@@ -1,0 +1,25 @@
+[package]
+name = "solis-vector"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Solis Vector - Bézier vector illustration editor (Illustrator-class): artistic/pattern/scatter brushes, gradients on strokes, live shapes, pathfinder booleans, text on path, SVG/PDF/PNG export"
+
+[[bin]]
+name = "solis-vector"
+path = "src/main.rs"
+
+[dependencies]
+solis-core.workspace = true
+solis-color.workspace = true
+solis-geom.workspace = true
+solis-image.workspace = true
+solis-text.workspace = true
+solis-ui.workspace = true
+solis-pdf.workspace = true
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "clipboard", "x11", "wayland"] }
+egui = "0.38"
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true

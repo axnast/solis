@@ -3372,6 +3372,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "solis-darkroom"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "rfd",
+ "serde",
+ "serde_json",
+ "solis-color",
+ "solis-core",
+ "solis-geom",
+ "solis-image",
+ "solis-ui",
+]
+
+[[package]]
 name = "solis-geom"
 version = "0.1.0"
 dependencies = [
@@ -3472,6 +3488,25 @@ dependencies = [
  "solis-core",
  "solis-image",
  "solis-media",
+]
+
+[[package]]
+name = "solis-vector"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "log",
+ "rfd",
+ "serde",
+ "serde_json",
+ "solis-color",
+ "solis-core",
+ "solis-geom",
+ "solis-image",
+ "solis-pdf",
+ "solis-text",
+ "solis-ui",
 ]
 
 [[package]]
